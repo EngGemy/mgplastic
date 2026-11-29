@@ -1,0 +1,231 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Filament\Pages\ManageHomePage;
+use App\Filament\Resources\HomeMapCityResource\Pages\ListHomeMapCities;
+use App\Models\HomeMapCity;
+use App\Models\Product;
+use App\Models\User;
+use App\Models\WebsiteSetting;
+use App\Services\HomePageService;
+use App\Support\HomeContentDefaults;
+use App\Support\HomeText;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Livewire\Livewire;
+use Tests\TestCase;
+
+class HomePageTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        HomePageService::forget();
+    }
+
+    protected function admin(): User
+    {
+        return User::factory()->create([
+            'role' => 'super_admin',
+            'is_active' => true,
+            'is_approved' => true,
+        ]);
+    }
+
+    /** @return array<string, mixed> decoded window.MG_HOME */
+    protected function config(string $html): array
+    {
+        $this->assertMatchesRegularExpression('/window\.MG_HOME = (\{.*?\});<\/script>/s', $html);
+        preg_match('/window\.MG_HOME = (\{.*?\});<\/script>/s', $html, $m);
+
+        return json_decode($m[1], true, 512, JSON_THROW_ON_ERROR);
+    }
+
+    public function test_home_renders_the_design_defaults(): void
+    {
+        $response = $this->get('/')->assertOk();
+
+        $response->assertSee('صُنعت في ليبيا.', false)
+            ->assertSee('لتدوم في كل بيت.', false)
+            ->assertSee('ثلاث شهادات دولية، ومختبر لا يمرّر شيئًا.', false)
+            ->assertSee('<span class="ltr">110</span>', false)
+            ->assertSee('css/home.css', false)
+            ->assertSee('js/home.js', false);
+
+        $config = $this->config($response->getContent());
+        $this->assertSame('218947007555', $config['wa']);
+        $this->assertCount(20, $config['products']);
+        $this->assertCount(11, $config['cities']);
+        $this->assertCount(10, $config['orbit']);
+        $this->assertSame('مصراتة', $config['cities'][0]['n']);
+    }
+
+    public function test_admin_edited_text_overrides_defaults_but_blank_values_fall_back(): void
+    {
+        WebsiteSetting::instance()->update(['home_content' => [
+            'hero' => ['line1' => 'عنوان مخصص من اللوحة', 'line2' => ''],
+        ]]);
+
+        $this->get('/')->assertOk()
+            ->assertSee('عنوان مخصص من اللوحة')
+            ->assertSee('لتدوم في كل بيت.');
+    }
+
+    public function test_edited_text_is_escaped_and_markers_are_supported(): void
+    {
+        WebsiteSetting::instance()->update(['home_content' => [
+            'hero' => [
+                'line1' => '<script>alert(1)</script>',
+                'sub' => 'أكثر من [[*300]] منتج',
+            ],
+        ]]);
+
+        $this->get('/')->assertOk()
+            ->assertDontSee('<script>alert(1)</script>', false)
+            ->assertSee('&lt;script&gt;alert(1)&lt;/script&gt;', false)
+            ->assertSee('<b style="color:#fff" class="ltr">300</b>', false);
+
+        $this->assertSame('أكثر من 300 منتج', HomeText::plain('أكثر من [[*300]] منتج'));
+    }
+
+    public function test_saving_settings_clears_the_home_cache(): void
+    {
+        $this->get('/')->assertOk()->assertSee('صُنعت في ليبيا.');
+
+        WebsiteSetting::instance()->update(['home_content' => ['hero' => ['line1' => 'نص جديد بعد الحفظ']]]);
+
+        $this->get('/')->assertOk()->assertSee('نص جديد بعد الحفظ');
+    }
+
+    public function test_contact_whatsapp_number_drives_every_whatsapp_link(): void
+    {
+        WebsiteSetting::instance()->update(['home_content' => [
+            'contact' => ['whatsapp_number' => '0912345678', 'whatsapp_display' => '091 234 5678'],
+        ]]);
+
+        $response = $this->get('/')->assertOk();
+        $response->assertSee('https://wa.me/218912345678', false)
+            ->assertSee('091 234 5678');
+
+        $this->assertSame('218912345678', $this->config($response->getContent())['wa']);
+    }
+
+    public function test_map_cities_are_dynamic_and_inactive_ones_are_hidden(): void
+    {
+        HomeMapCity::query()->create([
+            'name' => 'مدينة جديدة', 'lng' => 15.5, 'lat' => 31.2, 'sort_order' => 500, 'is_active' => true,
+        ]);
+        HomeMapCity::query()->where('name', 'سبها')->update(['is_active' => false]);
+        HomePageService::forget();
+
+        $names = collect($this->config($this->get('/')->getContent())['cities'])->pluck('n');
+
+        $this->assertContains('مدينة جديدة', $names);
+        $this->assertNotContains('سبها', $names);
+        $this->assertSame('مصراتة', $names->first());
+    }
+
+    public function test_flagged_products_replace_the_default_showroom_products(): void
+    {
+        $product = Product::factory()->create([
+            'show_on_home' => true,
+            'home_sort' => 1,
+            'home_image' => HomeContentDefaults::img('p00'),
+            'home_is_pipe' => true,
+            'system' => 'us',
+        ]);
+        Product::factory()->create(['show_on_home' => false, 'home_image' => HomeContentDefaults::img('p01')]);
+
+        $products = $this->config($this->get('/')->getContent())['products'];
+
+        $this->assertCount(1, $products);
+        $this->assertSame('us', $products[0]['s']);
+        $this->assertSame(1, $products[0]['pipe']);
+        $this->assertSame($product->translate('ar')->name, $products[0]['n']);
+        $this->assertStringContainsString('p00.webp', $products[0]['i']);
+    }
+
+    public function test_hiding_the_last_flagged_product_restores_defaults(): void
+    {
+        $product = Product::factory()->create(['show_on_home' => true, 'home_image' => HomeContentDefaults::img('p00')]);
+        $this->assertCount(1, $this->config($this->get('/')->getContent())['products']);
+
+        $product->update(['show_on_home' => false]);
+
+        $this->assertCount(20, $this->config($this->get('/')->getContent())['products']);
+    }
+
+    public function test_other_public_pages_still_render(): void
+    {
+        $this->get('/contact')->assertOk();
+        $this->get('/terms')->assertOk();
+    }
+
+    public function test_admin_page_loads_prefilled_saves_and_resets(): void
+    {
+        $admin = $this->admin();
+
+        Livewire::actingAs($admin)
+            ->test(ManageHomePage::class)
+            ->assertSuccessful()
+            ->assertFormSet([
+                'hero.line1' => 'صُنعت في ليبيا.',
+                'contact.whatsapp_number' => '218947007555',
+            ])
+            ->fillForm(['hero.line1' => 'عنوان معدّل', 'contact.whatsapp_number' => '218911111111'])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $stored = WebsiteSetting::instance()->home_content;
+        $this->assertSame('عنوان معدّل', $stored['hero']['line1']);
+        $this->assertTrue(array_is_list($stored['story']['panels']));
+        $this->assertTrue(array_is_list($stored['hero']['stats']));
+
+        $this->get('/')->assertSee('عنوان معدّل')->assertSee('https://wa.me/218911111111', false);
+
+        Livewire::actingAs($admin)
+            ->test(ManageHomePage::class)
+            ->callAction('reset');
+
+        $this->assertNull(WebsiteSetting::instance()->fresh()->home_content);
+        $this->get('/')->assertSee('صُنعت في ليبيا.');
+    }
+
+    public function test_non_admin_cannot_open_the_home_page_manager(): void
+    {
+        $plumber = User::factory()->create(['role' => 'plumber', 'is_active' => true, 'is_approved' => true]);
+
+        $this->assertFalse((bool) $this->actingAs($plumber)->get('/admin/home-page-design')->isOk());
+    }
+
+    public function test_product_edit_form_exposes_and_saves_home_fields(): void
+    {
+        $product = Product::factory()->create();
+
+        Livewire::actingAs($this->admin())
+            ->test(\App\Filament\Resources\ProductResource\Pages\EditProduct::class, ['record' => $product->getKey()])
+            ->assertSuccessful()
+            ->fillForm([
+                'show_on_home' => true, 'home_sort' => 7, 'home_is_pipe' => true,
+                'points_per_unit' => 1, 'point_value_type' => 'fixed', 'point_value_fixed' => 0.05,
+            ])
+            ->call('save')
+            ->assertHasNoFormErrors();
+
+        $product->refresh();
+        $this->assertTrue($product->show_on_home);
+        $this->assertTrue($product->home_is_pipe);
+        $this->assertSame(7, $product->home_sort);
+    }
+
+    public function test_city_resource_lists_records(): void
+    {
+        Livewire::actingAs($this->admin())
+            ->test(ListHomeMapCities::class)
+            ->assertSuccessful()
+            ->assertCanSeeTableRecords(HomeMapCity::query()->orderBy('sort_order')->limit(5)->get(), inOrder: true);
+    }
+}

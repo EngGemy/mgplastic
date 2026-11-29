@@ -1,0 +1,1 @@
+<footer><div class="wrap"><span style="display:flex;align-items:center;gap:12px"><img src="{{ $logoUrl }}" alt="{{ $c['brand']['name'] }}"><span>{{ $c['brand']['footer_name'] }}<br><small>{{ $c['brand']['footer_sub'] }}</small></span></span><span>© <span class="ltr">{{ date('Y') }}</span> {{ $c['brand']['copyright'] }}</span></div></footer>

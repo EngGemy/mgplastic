@@ -392,6 +392,39 @@ trait HasProductWizardForm
         ];
     }
 
+    /** Showroom wall options for the public home page. */
+    protected static function productHomeFields(): array
+    {
+        return [
+            Forms\Components\Section::make('جدار المنتجات في الصفحة الرئيسية')
+                ->description('يظهر المنتج في خلايا جدار المنتجات حسب نظامه (أوروبي/أمريكي). إن لم يُحدَّد أي منتج تظهر منتجات التصميم الافتراضية.')
+                ->icon('heroicon-o-sparkles')
+                ->columns(2)
+                ->schema([
+                    Forms\Components\Toggle::make('show_on_home')
+                        ->label('عرض في الصفحة الرئيسية')
+                        ->inline(false),
+                    Forms\Components\TextInput::make('home_sort')
+                        ->label('الترتيب')
+                        ->numeric()
+                        ->default(0)
+                        ->minValue(0),
+                    Forms\Components\Toggle::make('home_is_pipe')
+                        ->label('ماسورة (خلية زرقاء)')
+                        ->helperText('المواسير تظهر بخلية زرقاء بدل لون النظام.')
+                        ->inline(false),
+                    Forms\Components\FileUpload::make('home_image')
+                        ->label('صورة مفرّغة للجدار (اختياري)')
+                        ->helperText('PNG/WebP بخلفية شفافة. إن تُركت فارغة تُستخدم صورة المنتج الأساسية.')
+                        ->image()
+                        ->disk('public')
+                        ->directory('home/products')
+                        ->visibility('public')
+                        ->maxSize(4096),
+                ]),
+        ];
+    }
+
     public static function editTabbedForm(Form $form): Form
     {
         return $form->schema([
@@ -421,6 +454,10 @@ trait HasProductWizardForm
                         Forms\Components\Tabs\Tab::make('الوسائط')
                             ->icon('heroicon-o-photo')
                             ->schema(static::productMediaFields()),
+
+                        Forms\Components\Tabs\Tab::make('الصفحة الرئيسية')
+                            ->icon('heroicon-o-sparkles')
+                            ->schema(static::productHomeFields()),
                     ])
                     ->persistTabInQueryString()
                     ->columnSpan(8),

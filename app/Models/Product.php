@@ -63,9 +63,16 @@ class Product extends Model
         'system',
         'variant',
         'derived_at',
+        'show_on_home',
+        'home_sort',
+        'home_image',
+        'home_is_pipe',
     ];
 
     protected $casts = [
+        'show_on_home' => 'boolean',
+        'home_is_pipe' => 'boolean',
+        'home_sort' => 'integer',
         'length_m' => 'float',
         'thickness_mm' => 'float',
         'volume_ml' => 'float',
@@ -88,6 +95,18 @@ class Product extends Model
 
     protected static function booted(): void
     {
+        static::saved(function (Product $product): void {
+            if ($product->show_on_home || $product->wasChanged('show_on_home')) {
+                \App\Services\HomePageService::forget();
+            }
+        });
+
+        static::deleted(function (Product $product): void {
+            if ($product->show_on_home) {
+                \App\Services\HomePageService::forget();
+            }
+        });
+
         static::saved(function (Product $product): void {
             if (! $product->wasChanged(['catalog_image_path', 'main_image'])) {
                 return;
