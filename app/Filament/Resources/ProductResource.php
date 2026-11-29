@@ -123,6 +123,11 @@ class ProductResource extends Resource
                     ->wrap()
                     ->searchable(query: fn (Builder $query, string $search): Builder => $query->search($search)),
 
+                Tables\Columns\IconColumn::make('show_on_home')
+                    ->label('الرئيسية')
+                    ->boolean()
+                    ->toggleable(),
+
                 Tables\Columns\TextColumn::make('classification')
                     ->label('الدرجة')
                     ->badge()
@@ -331,6 +336,16 @@ class ProductResource extends Resource
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
+                    Tables\Actions\BulkAction::make('show_on_home')
+                        ->label('عرض في الصفحة الرئيسية')
+                        ->icon('heroicon-o-eye')
+                        ->deselectRecordsAfterCompletion()
+                        ->action(fn (\Illuminate\Support\Collection $records) => $records->each->update(['show_on_home' => true])),
+                    Tables\Actions\BulkAction::make('hide_from_home')
+                        ->label('إخفاء من الصفحة الرئيسية')
+                        ->icon('heroicon-o-eye-slash')
+                        ->deselectRecordsAfterCompletion()
+                        ->action(fn (\Illuminate\Support\Collection $records) => $records->each->update(['show_on_home' => false])),
                     Tables\Actions\DeleteBulkAction::make()->label('حذف المحدد'),
                 ]),
             ])

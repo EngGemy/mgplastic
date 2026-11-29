@@ -21,10 +21,16 @@ class WebsiteSetting extends Model
         'map_latitude', 'map_longitude',
         'points_eyebrow', 'points_title', 'points_subtitle',
         'points_chain', 'points_features',
-        'footer_tagline', 'catalog_pdf',
+        'footer_tagline', 'catalog_pdf', 'home_content',
     ];
 
+    protected static function booted(): void
+    {
+        static::saved(fn () => \App\Services\HomePageService::forget());
+    }
+
     protected $casts = [
+        'home_content' => 'array',
         'about_paragraphs' => 'array',
         'price_list_phones' => 'array',
         'about_values' => 'array',

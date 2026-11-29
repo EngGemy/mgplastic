@@ -65,6 +65,10 @@ class EditProduct extends EditRecord
             'box_price_aed' => $data['box_price_aed'] ?? null,
             'main_image' => $this->normalizeUploadPath($data['main_image'] ?? null),
             'meta' => $data['meta'] ?? null,
+            'show_on_home' => (bool) ($data['show_on_home'] ?? false),
+            'home_sort' => (int) ($data['home_sort'] ?? 0),
+            'home_is_pipe' => (bool) ($data['home_is_pipe'] ?? false),
+            'home_image' => $this->normalizeUploadPath($data['home_image'] ?? null),
         ];
 
         // ✅ حقول الكتالوج (لو تم تحديثها)

@@ -3,15 +3,19 @@
 namespace App\Http\Controllers\Web;
 
 use App\Http\Controllers\Controller;
+use App\Services\HomePageService;
 use App\Services\LandingPageService;
 
 class LandingController extends Controller
 {
-    public function __construct(protected LandingPageService $landing) {}
+    public function __construct(
+        protected LandingPageService $landing,
+        protected HomePageService $home,
+    ) {}
 
     public function index()
     {
-        return view('website.landing', $this->landing->data());
+        return view('website.home', $this->home->viewData());
     }
 
     public function terms()
