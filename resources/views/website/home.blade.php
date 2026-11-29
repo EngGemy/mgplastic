@@ -9,6 +9,7 @@
     $img = fn ($p) => \App\Support\HomeImage::url($p);
     $plain = fn ($s) => \App\Support\HomeText::plain($s);
     $wa = 'https://wa.me/'.$whatsapp;
+    $ver = static fn (string $file) => @filemtime(public_path($file)) ?: (@filemtime(__FILE__) ?: 1);
 @endphp
 @include('website.home.splash')
 @include('website.home.header')
@@ -34,7 +35,8 @@
 
 @push('scripts')
 <script>window.MG_HOME = @json($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);</script>
-<script src="{{ asset('js/home.js') }}?v={{ @filemtime(public_path('js/home.js')) }}"></script>
+<script src="{{ asset('js/home-typewriter.js') }}?v={{ $ver('js/home-typewriter.js') }}"></script>
+<script src="{{ asset('js/home.js') }}?v={{ $ver('js/home.js') }}"></script>
 <script>
 (function(){var m=document.getElementById('lgMenu');if(!m)return;var b=m.querySelector('.lg-btn');
 b.addEventListener('click',function(e){e.stopPropagation();var o=m.classList.toggle('open');b.setAttribute('aria-expanded',o)});

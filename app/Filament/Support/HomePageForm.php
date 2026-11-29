@@ -174,12 +174,19 @@ final class HomePageForm
             Group::make([
                 self::text('title_short', 'عنوان الشريط العلوي بالموبايل'),
                 self::text('kicker', 'العنوان الصغير'),
-                self::area('text', 'نص الرؤية', 3, 'لتمييز كلمات بالأخضر اكتب [[hl:الكلمات]].')->columnSpanFull(),
-                Repeater::make('pillars')->label('البطاقات')->schema([
+                self::area('text', 'نص الرؤية', 3, 'يُكتب بأسلوب الآلة الكاتبة. لتمييز كلمات بالأخضر اكتب [[hl:الكلمات]].')->columnSpanFull(),
+                Section::make('أزرار الآلة الكاتبة')->schema([
+                    self::text('sound_enable', 'تشغيل الصوت (قبل أول نقرة)'),
+                    self::text('sound_on', 'الصوت يعمل'),
+                    self::text('sound_off', 'الصوت متوقف'),
+                    self::text('replay', 'زر الإعادة'),
+                ])->columns(4)->columnSpanFull(),
+                Repeater::make('pillars')->label('الرسالة والبطاقات')->schema([
                     Select::make('icon')->label('الأيقونة')->options([
                         'eye' => 'عين', 'factory' => 'مصنع', 'plumber' => 'سبّاك', 'shield' => 'درع', 'globe' => 'عالم',
                     ])->required(),
-                    Toggle::make('featured')->label('بطاقة مميزة (زرقاء)')->inline(false),
+                    Toggle::make('featured')->label('الرسالة (تُكتب بجانب الرؤية)')->inline(false)
+                        ->helperText('فعّلها لبطاقة واحدة فقط — تُكتب بالآلة الكاتبة بجانب الرؤية وتختفي من البطاقات.'),
                     self::text('title', 'العنوان'),
                     self::area('text', 'النص', 3)->columnSpanFull(),
                 ])->columns(3)->reorderable()->minItems(1)->maxItems(6)->itemLabel(fn (array $state) => $state['title'] ?? null),

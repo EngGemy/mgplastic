@@ -289,4 +289,45 @@ class HomePageTest extends TestCase
             ->assertSuccessful()
             ->assertCanSeeTableRecords(HomeMapCity::query()->orderBy('sort_order')->limit(5)->get(), inOrder: true);
     }
+
+    public function test_vision_and_mission_are_typed_with_sound_controls_and_self_hosted_fonts(): void
+    {
+        $response = $this->get('/')->assertOk();
+
+        $response->assertSee('data-tw', false)
+            ->assertSee('id="twSound"', false)
+            ->assertSee('js/home-typewriter.js', false)
+            ->assertSee('css/fonts.css', false)
+            ->assertSee('css/home-extra.css', false)
+            ->assertSee('rel="canonical"', false)
+            ->assertSee('application/ld+json', false)
+            ->assertDontSee('fonts.googleapis.com', false);
+
+        // The mission leaves the card grid and is typed beside the vision.
+        $html = $response->getContent();
+        $this->assertStringContainsString('class="mani-msg tw"', $html);
+        $this->assertStringContainsString('نصنع أنابيب وملحقات بالمعيارين', $html);
+        $this->assertSame(2, substr_count($html, '<article class="pil'));
+    }
+
+    public function test_vision_without_a_featured_mission_keeps_all_cards(): void
+    {
+        WebsiteSetting::instance()->update(['home_content' => ['vision' => ['pillars' => [
+            ['icon' => 'eye', 'featured' => false, 'title' => 'أ', 'text' => 'نص أ'],
+            ['icon' => 'factory', 'featured' => false, 'title' => 'ب', 'text' => 'نص ب'],
+        ]]]]);
+        HomePageService::forget();
+
+        $html = $this->get('/')->assertOk()->getContent();
+
+        $this->assertStringNotContainsString('mani-msg', $html);
+        $this->assertSame(2, substr_count($html, '<article class="pil'));
+    }
+
+    public function test_typewriter_assets_exist(): void
+    {
+        foreach (['js/home-typewriter.js', 'css/fonts.css', 'css/home-extra.css', 'fonts/NotoKufiArabic-arabic.woff2', 'fonts/IBMPlexSansArabic-arabic-400.woff2'] as $file) {
+            $this->assertFileExists(public_path($file));
+        }
+    }
 }

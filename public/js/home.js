@@ -52,11 +52,8 @@ function story(p){
   const k=cl((x-(n-1))/1);showroom.style.setProperty('--c',(k*k*120)+'%');showroom.style.setProperty('--k',k);
 }
 
-/* ---------- MANIFESTO ---------- */
-const mt=$('#maniTxt');
-(function split(){const out=[];mt.childNodes.forEach(nd=>{if(nd.nodeType===3){nd.textContent.split(/(\s+)/).forEach(w=>out.push(w.trim()?`<span class="w">${w}</span>`:w))}else{nd.textContent.split(/(\s+)/).forEach(w=>out.push(w.trim()?`<span class="w hl">${w}</span>`:w))}});mt.innerHTML=out.join('')})();
-const words=$$('.w',mt);
-function mani(p){const k=cl(p*1.25)*words.length;words.forEach((w,i)=>w.classList.toggle('on',i<k))}
+/* ---------- MANIFESTO (vision + mission typewriter lives in home-typewriter.js) ---------- */
+function mani(){}
 
 /* ---------- PIPES ---------- */
 const pps=$$('.pp'),ppi=$$('.pp-img'),ppd=$$('#ppDots i');let ppCur=-1;
