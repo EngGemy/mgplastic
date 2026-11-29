@@ -36,6 +36,7 @@ final class HomePageForm
             self::pipesTab(),
             self::qualityTab(),
             self::mapTab(),
+            self::distributorsTab(),
             self::networkTab(),
             self::appTab(),
             self::loginTab(),
@@ -81,6 +82,7 @@ final class HomePageForm
                     self::text('products', 'المنتجات'),
                     self::text('quality', 'الجودة'),
                     self::text('map', 'انتشارنا'),
+                    self::text('distributors', 'الموزعون'),
                     self::text('network', 'التعاملات'),
                     self::text('app', 'التطبيق'),
                 ])->columns(4),
@@ -356,11 +358,61 @@ final class HomePageForm
         ]);
     }
 
+    protected static function distributorsTab(): Tab
+    {
+        return Tab::make('شبكة الموزعين')->icon('heroicon-o-building-storefront')->schema([
+            Section::make('قائمة الموزعين')->description('تُسحب الأسماء والشعارات والمدن تلقائيًا من حسابات تجّار الجملة المعتمدين والنشطين. للتحكم في الظهور استخدم مفتاح «إظهار في شبكة الموزعين» و«أهم الموزعين» داخل حساب الموزع.')->schema([])->columns(1),
+            Group::make([
+                Section::make('القسم في الصفحة الرئيسية')->schema([
+                    self::text('title_short', 'عنوان الشريط العلوي بالموبايل'),
+                    self::text('kicker', 'العنوان الصغير'),
+                    self::text('title', 'العنوان'),
+                    self::text('cta', 'نص زر «كل الموزعين»'),
+                    self::area('lead', 'النص التمهيدي', 2)->columnSpanFull(),
+                    self::text('stat_distributors', 'عنوان عدّاد الموزعين'),
+                    self::text('stat_cities', 'عنوان عدّاد المدن'),
+                    self::text('marquee_label', 'وصف شريط الشعارات (للقارئ الصوتي)'),
+                ])->columns(2),
+                Section::make('بطاقة الموزع')->schema([
+                    self::text('badge', 'شارة الاعتماد'),
+                    self::text('featured_badge', 'شارة الموزع المميز'),
+                    self::text('whatsapp', 'زر واتساب'),
+                    self::text('call', 'زر الاتصال'),
+                    self::text('location', 'زر الموقع'),
+                    self::text('default_blurb', 'وصف افتراضي', 'يظهر لو لم يكتب الموزع وصفًا.')->columnSpanFull(),
+                    self::text('wa_text', 'رسالة واتساب الجاهزة', 'استخدم {name} لاسم الموزع.')->columnSpanFull(),
+                ])->columns(3),
+                Section::make('صفحة الموزعين الكاملة')->schema([
+                    self::text('page_title', 'عنوان الصفحة (title)')->columnSpanFull(),
+                    self::area('page_description', 'وصف الصفحة (description)', 2)->columnSpanFull(),
+                    self::text('page_heading', 'العنوان الرئيسي'),
+                    self::text('back', 'نص رابط العودة'),
+                    self::area('page_lead', 'النص التمهيدي', 2)->columnSpanFull(),
+                    self::text('search_label', 'عنوان حقل البحث'),
+                    self::text('search_placeholder', 'نص حقل البحث'),
+                    self::text('all_cities', 'زر «كل المدن»'),
+                    self::text('only_featured', 'زر «المميزون فقط»'),
+                    self::text('count_text', 'كلمة العدّاد'),
+                    self::text('empty_title', 'عنوان «لا نتائج»'),
+                    self::text('empty_reset', 'زر إظهار الكل'),
+                    self::text('empty_text', 'نص «لا نتائج»')->columnSpanFull(),
+                    self::text('none_title', 'عنوان «لا يوجد موزعون بعد»'),
+                    self::text('none_text', 'نص «لا يوجد موزعون بعد»')->columnSpanFull(),
+                ])->columns(2),
+                Section::make('دعوة الانضمام')->schema([
+                    self::text('join_title', 'العنوان'),
+                    self::text('join_button', 'نص الزر'),
+                    self::text('join_text', 'النص')->columnSpanFull(),
+                    self::text('join_url', 'رابط الزر', 'اتركه فارغًا لفتح قسم التواصل في الصفحة الرئيسية.')->columnSpanFull(),
+                ])->columns(2),
+            ])->statePath('distributors'),
+        ]);
+    }
+
     protected static function loginTab(): Tab
     {
-        $icons = ['shield' => 'درع (الإدارة)', 'truck' => 'شاحنة', 'store' => 'متجر', 'wrench' => 'مفتاح', 'user' => 'شخص', 'factory' => 'مصنع'];
+        $icons = ['truck' => 'شاحنة', 'store' => 'متجر', 'wrench' => 'مفتاح', 'user' => 'شخص', 'factory' => 'مصنع'];
         $kinds = [
-            'admin' => 'الإدارة (لوحة التحكم)',
             'distributor' => 'موزع الجملة',
             'trader' => 'تاجر التجزئة',
             'plumber' => 'السبّاك (رابط التطبيق)',

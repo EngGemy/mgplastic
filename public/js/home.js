@@ -186,7 +186,7 @@ $('#form').addEventListener('submit',e=>{e.preventDefault();const f=new FormData
 
 /* ---------- ACTIVE SECTION / TAB BAR / APP TITLE ---------- */
 const tabbar=$('#tabbar'),ind=$('.ind',tabbar),mTitle=$('#mTitle');
-const TM={home:'home',story:'story',vision:'story',products:'products',quality:'quality',map:'quality',network:'contact',app:'contact',login:'contact',contact:'contact'};
+const TM={home:'home',story:'story',vision:'story',products:'products',quality:'quality',map:'quality',distributors:'quality',network:'contact',app:'contact',login:'contact',contact:'contact'};
 let curSec='home';
 function setSec(el){const id=el.dataset.sec;curSec=id;const t=TM[id]||'home';
   $$('a',tabbar).forEach(a=>a.classList.toggle('on',a.dataset.tab===t));

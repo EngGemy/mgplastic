@@ -29,6 +29,7 @@ Route::get('/.well-known/assetlinks.json', [WellKnownController::class, 'assetLi
 Route::get('/.well-known/apple-app-site-association', [WellKnownController::class, 'appleAppSiteAssociation'])
     ->name('well-known.aasa');
 Route::get('/portal', [PortalController::class, 'index'])->name('portal');
+Route::get('/distributors', [\App\Http\Controllers\Web\DistributorController::class, 'index'])->name('distributors');
 Route::get('/contact', [LandingController::class, 'contact'])->name('contact');
 Route::get('/terms', [LandingController::class, 'terms'])->name('terms');
 Route::get('/privacy', [LandingController::class, 'privacy'])->name('privacy');

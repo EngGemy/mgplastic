@@ -345,6 +345,13 @@ class UserResource extends Resource
                                     ->default(true)
                                     ->inline(false),
 
+                                Forms\Components\Toggle::make('show_on_website')
+                                    ->label('إظهار في شبكة الموزعين بالموقع')
+                                    ->helperText('يظهر الموزع المعتمد والنشط في صفحة الموزعين العامة (الاسم والمدينة والشعار وأرقام التواصل).')
+                                    ->default(true)
+                                    ->visible(fn (Get $get) => $get('role') === 'wholesale_distributor')
+                                    ->inline(false),
+
                                 Forms\Components\Toggle::make('is_featured_wholesaler')
                                     ->label('أهم الموزعين')
                                     ->helperText('يظهر في سكشن أهم الموزعين بالتطبيق مع الشعار.')
