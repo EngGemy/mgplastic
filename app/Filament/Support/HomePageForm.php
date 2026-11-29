@@ -38,6 +38,7 @@ final class HomePageForm
             self::mapTab(),
             self::networkTab(),
             self::appTab(),
+            self::loginTab(),
             self::contactTab(),
         ];
     }
@@ -69,6 +70,7 @@ final class HomePageForm
                     self::text('copyright', 'نص الحقوق', 'السنة تُضاف تلقائيًا قبل النص.'),
                     self::text('cta_text', 'زر الهيدر'),
                     self::text('cta_url', 'رابط زر الهيدر'),
+                    self::text('login_text', 'زر الدخول في الهيدر'),
                 ])->columns(2),
             ])->statePath('brand'),
 
@@ -344,6 +346,37 @@ final class HomePageForm
                     self::text('url', 'الرابط', 'اتركه فارغًا لاستخدام صفحة البوابة الداخلية.')->columnSpanFull(),
                 ])->columns(3)->reorderable()->minItems(1)->maxItems(5)->itemLabel(fn (array $state) => $state['title'] ?? null),
             ])->statePath('network'),
+        ]);
+    }
+
+    protected static function loginTab(): Tab
+    {
+        $icons = ['shield' => 'درع (الإدارة)', 'truck' => 'شاحنة', 'store' => 'متجر', 'wrench' => 'مفتاح', 'user' => 'شخص', 'factory' => 'مصنع'];
+        $kinds = [
+            'admin' => 'الإدارة (لوحة التحكم)',
+            'distributor' => 'موزع الجملة',
+            'trader' => 'تاجر التجزئة',
+            'plumber' => 'السبّاك (رابط التطبيق)',
+            'custom' => 'رابط مخصص',
+        ];
+
+        return Tab::make('دخول النظام')->icon('heroicon-o-arrow-right-on-rectangle')->schema([
+            Group::make([
+                self::text('title_short', 'عنوان الشريط العلوي بالموبايل'),
+                self::text('kicker', 'العنوان الصغير'),
+                self::text('title', 'العنوان'),
+                self::text('enter', 'نص الزر الافتراضي'),
+                self::area('lead', 'النص التمهيدي', 2)->columnSpanFull(),
+                Repeater::make('items')->label('بطاقات الدخول (تظهر في الهيدر والقسم والفوتر)')->schema([
+                    Select::make('kind')->label('نوع الحساب')->options($kinds)->required()
+                        ->helperText('يحدد الرابط تلقائيًا. السبّاك يستخدم رابط التطبيق PLUMBER_APP_URL إن وُجد وإلا قسم التطبيق.'),
+                    Select::make('icon')->label('الأيقونة')->options($icons)->required(),
+                    self::text('title', 'العنوان'),
+                    self::text('button', 'نص الزر'),
+                    self::text('text', 'الوصف')->columnSpanFull(),
+                    self::text('url', 'رابط مخصص (اختياري)', 'اتركه فارغًا لاستخدام الرابط التلقائي حسب نوع الحساب.')->columnSpanFull(),
+                ])->columns(2)->columnSpanFull()->reorderable()->minItems(1)->maxItems(6)->itemLabel(fn (array $state) => $state['title'] ?? null),
+            ])->columns(2)->statePath('login'),
         ]);
     }
 

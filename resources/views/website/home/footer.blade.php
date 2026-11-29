@@ -1,1 +1,3 @@
-<footer><div class="wrap"><span style="display:flex;align-items:center;gap:12px"><img src="{{ $logoUrl }}" alt="{{ $c['brand']['name'] }}"><span>{{ $c['brand']['footer_name'] }}<br><small>{{ $c['brand']['footer_sub'] }}</small></span></span><span>© <span class="ltr">{{ date('Y') }}</span> {{ $c['brand']['copyright'] }}</span></div></footer>
+<footer><div class="wrap"><span style="display:flex;align-items:center;gap:12px"><img src="{{ $logoUrl }}" alt="{{ $c['brand']['name'] }}"><span>{{ $c['brand']['footer_name'] }}<br><small>{{ $c['brand']['footer_sub'] }}</small></span></span><span>© <span class="ltr">{{ date('Y') }}</span> {{ $c['brand']['copyright'] }}</span>
+  <nav class="ft-login" aria-label="{{ $c['login']['kicker'] }}"><b>{{ $c['login']['kicker'] }}:</b>@foreach ($loginItems as $item)<a href="{{ $item['href'] }}"{!! $item['external'] ? ' target="_blank" rel="noopener"' : '' !!}>{{ $item['title'] ?? '' }}</a>@endforeach</nav>
+</div></footer>

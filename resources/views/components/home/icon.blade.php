@@ -42,6 +42,9 @@
 @case('portal.user')
 <circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 4-6 8-6s8 2 8 6"/>
 @break
+@case('portal.shield')
+<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/>
+@break
 @case('portal.factory')
 <path d="M3 21V10l6 4v-4l6 4V5h6v16z"/>
 @break

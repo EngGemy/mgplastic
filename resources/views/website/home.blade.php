@@ -23,6 +23,7 @@
 @include('website.home.map')
 @include('website.home.network')
 @include('website.home.app')
+@include('website.home.login')
 @include('website.home.contact')
 </main>
 
@@ -34,4 +35,10 @@
 @push('scripts')
 <script>window.MG_HOME = @json($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);</script>
 <script src="{{ asset('js/home.js') }}?v={{ @filemtime(public_path('js/home.js')) }}"></script>
+<script>
+(function(){var m=document.getElementById('lgMenu');if(!m)return;var b=m.querySelector('.lg-btn');
+b.addEventListener('click',function(e){e.stopPropagation();var o=m.classList.toggle('open');b.setAttribute('aria-expanded',o)});
+document.addEventListener('click',function(e){if(!m.contains(e.target)){m.classList.remove('open');b.setAttribute('aria-expanded','false')}});
+document.addEventListener('keydown',function(e){if(e.key==='Escape'){m.classList.remove('open');b.setAttribute('aria-expanded','false')}});})();
+</script>
 @endpush

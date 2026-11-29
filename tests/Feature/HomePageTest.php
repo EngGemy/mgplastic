@@ -158,6 +158,41 @@ class HomePageTest extends TestCase
         $this->assertCount(20, $this->config($this->get('/')->getContent())['products']);
     }
 
+    public function test_login_access_is_visible_with_direct_links_for_every_account_type(): void
+    {
+        $html = $this->get('/')->assertOk()->getContent();
+
+        $this->assertStringContainsString('id="lgMenu"', $html);
+        $this->assertStringContainsString('id="login"', $html);
+        $this->assertStringContainsString('class="lg-m"', $html);
+
+        foreach ([url('/admin'), url('/distributor'), url('/trader')] as $href) {
+            $this->assertGreaterThanOrEqual(3, substr_count($html, 'href="'.$href.'"'), $href);
+        }
+
+        $this->assertStringContainsString('href="#app"', $html);
+    }
+
+    public function test_login_items_are_editable_and_custom_urls_win(): void
+    {
+        config(['portal.plumber_app_url' => 'https://apps.example.com/plumber']);
+
+        WebsiteSetting::instance()->update(['home_content' => ['login' => [
+            'items' => [
+                ['kind' => 'admin', 'icon' => 'shield', 'title' => 'مدير النظام', 'text' => 'x', 'button' => 'ادخل', 'url' => ''],
+                ['kind' => 'plumber', 'icon' => 'wrench', 'title' => 'سباك', 'text' => 'y', 'button' => '', 'url' => ''],
+                ['kind' => 'custom', 'icon' => 'user', 'title' => 'مخزن', 'text' => 'z', 'button' => '', 'url' => 'https://example.com/warehouse'],
+            ],
+        ]]]);
+
+        $html = $this->get('/')->assertOk()->getContent();
+
+        $this->assertStringContainsString('مدير النظام', $html);
+        $this->assertStringContainsString('href="https://apps.example.com/plumber" target="_blank"', $html);
+        $this->assertStringContainsString('href="https://example.com/warehouse" target="_blank"', $html);
+        $this->assertStringNotContainsString('موزع الجملة</b>', $html);
+    }
+
     public function test_other_public_pages_still_render(): void
     {
         $this->get('/contact')->assertOk();
