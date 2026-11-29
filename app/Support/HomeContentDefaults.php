@@ -445,8 +445,8 @@ final class HomeContentDefaults
      */
     public static function syncAssets(): void
     {
-        $source = public_path('images/home');
-        if (! File::isDirectory($source)) {
+        $source = self::assetSource();
+        if ($source === null) {
             return;
         }
 
@@ -458,5 +458,33 @@ final class HomeContentDefaults
                 $disk->put($target, File::get($file->getPathname()));
             }
         }
+    }
+
+    /**
+     * Directory holding the bundled design images. `resources/home-assets` ships
+     * with the app on every deploy layout (public/ does not on cPanel split
+     * deploys), `public/images/home` is the fallback.
+     */
+    public static function assetSource(): ?string
+    {
+        foreach ([resource_path('home-assets'), public_path('images/home')] as $dir) {
+            if (File::isDirectory($dir)) {
+                return $dir;
+            }
+        }
+
+        return null;
+    }
+
+    /** Is `home/<file>` one of the bundled design images? */
+    public static function hasBundledAsset(string $path): bool
+    {
+        if (! str_starts_with($path, self::ASSET_DIR.'/')) {
+            return false;
+        }
+
+        $source = self::assetSource();
+
+        return $source !== null && File::exists($source.'/'.substr($path, strlen(self::ASSET_DIR) + 1));
     }
 }
