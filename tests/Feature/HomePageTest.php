@@ -166,9 +166,14 @@ class HomePageTest extends TestCase
         $this->assertStringContainsString('id="login"', $html);
         $this->assertStringContainsString('class="lg-m"', $html);
 
-        foreach ([url('/admin'), url('/distributor'), url('/trader')] as $href) {
+        foreach ([url('/distributor'), url('/trader')] as $href) {
             $this->assertGreaterThanOrEqual(3, substr_count($html, 'href="'.$href.'"'), $href);
         }
+
+        // The admin panel is never advertised on the public homepage.
+        $this->assertStringNotContainsString('href="'.url(\App\Support\AdminPanelPath::url()).'"', $html);
+        $this->assertStringNotContainsString('href="'.url('/admin').'"', $html);
+        $this->assertStringNotContainsString('دخول الإدارة', $html);
 
         $this->assertStringContainsString('href="#app"', $html);
     }
@@ -187,7 +192,8 @@ class HomePageTest extends TestCase
 
         $html = $this->get('/')->assertOk()->getContent();
 
-        $this->assertStringContainsString('مدير النظام', $html);
+        // A saved admin card (older designs) is dropped, not rendered.
+        $this->assertStringNotContainsString('مدير النظام', $html);
         $this->assertStringContainsString('href="https://apps.example.com/plumber" target="_blank"', $html);
         $this->assertStringContainsString('href="https://example.com/warehouse" target="_blank"', $html);
         $this->assertStringNotContainsString('موزع الجملة</b>', $html);
@@ -216,7 +222,7 @@ class HomePageTest extends TestCase
         $this->get('/')
             ->assertOk()
             ->assertSee('صُنعت في ليبيا.', false)
-            ->assertSee('دخول الإدارة', false);
+            ->assertSee('دخول الموزع', false);
     }
 
     public function test_other_public_pages_still_render(): void

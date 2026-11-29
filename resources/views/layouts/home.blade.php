@@ -5,6 +5,7 @@
     $seoTitle = trim($__env->yieldContent('title', 'MG'));
     $seoDesc = trim($__env->yieldContent('description', ''));
     $ogImage = $logoUrl ?? null;
+    $canonical = trim($__env->yieldContent('canonical', url('/')));
 @endphp
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
@@ -17,13 +18,13 @@
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>{{ $seoTitle }}</title>
 <meta name="description" content="{{ $seoDesc }}">
-<link rel="canonical" href="{{ url('/') }}">
+<link rel="canonical" href="{{ $canonical }}">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="ar_LY">
 <meta property="og:site_name" content="{{ $c['brand']['name'] ?? 'MG' }}">
 <meta property="og:title" content="{{ $seoTitle }}">
 <meta property="og:description" content="{{ $seoDesc }}">
-<meta property="og:url" content="{{ url('/') }}">
+<meta property="og:url" content="{{ $canonical }}">
 @if ($ogImage)
 <meta property="og:image" content="{{ $ogImage }}">
 <meta name="twitter:image" content="{{ $ogImage }}">

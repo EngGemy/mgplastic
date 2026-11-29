@@ -5,7 +5,6 @@ namespace App\Services;
 use App\Models\HomeMapCity;
 use App\Models\Product;
 use App\Models\WebsiteSetting;
-use App\Support\AdminPanelPath;
 use App\Support\HomeContentDefaults;
 use App\Support\HomeImage;
 use Illuminate\Support\Facades\Cache;
@@ -51,6 +50,11 @@ class HomePageService
         $logo = HomeImage::url($c['brand']['logo']);
         $whatsapp = $this->whatsappDigits($c['contact']['whatsapp_number']);
 
+        $directory = app(DistributorDirectoryService::class);
+        $distributors = $this->defaultsOnly
+            ? []
+            : $directory->all($c['distributors']['wa_text'] ?? null);
+
         return [
             'c' => $c,
             'logoUrl' => $logo,
@@ -58,6 +62,8 @@ class HomePageService
             'portalUrl' => route('portal'),
             'loginUrls' => $this->loginUrls(),
             'loginItems' => $this->loginItems($c['login']['items']),
+            'distributors' => $distributors,
+            'distributorCities' => $directory->cities($distributors),
             'cities' => $raw['cities'],
             'products' => collect($raw['products'])
                 ->map(fn (array $p) => $p + ['url' => HomeImage::url($p['image'])])
@@ -104,7 +110,6 @@ class HomePageService
     public function loginUrls(): array
     {
         return [
-            'admin' => url(AdminPanelPath::url()),
             'distributor' => url('/distributor'),
             'trader' => url('/trader'),
             'plumber' => (string) (config('portal.plumber_app_url') ?: '#app'),
@@ -120,7 +125,7 @@ class HomePageService
     {
         $defaults = $this->loginUrls();
 
-        return collect($items)
+        return collect($this->withoutAdminItems($items))
             ->map(function (array $item) use ($defaults): array {
                 $href = trim((string) ($item['url'] ?? ''));
                 $item['href'] = $href !== '' ? $href : ($defaults[$item['kind'] ?? 'custom'] ?? $defaults['custom']);
@@ -131,6 +136,21 @@ class HomePageService
             })
             ->values()
             ->all();
+    }
+
+    /**
+     * The public site never links to the admin panel: drop "admin" cards even if
+     * an older saved design still contains one.
+     *
+     * @param  array<int|string, mixed>  $items
+     * @return list<mixed>
+     */
+    protected function withoutAdminItems(array $items): array
+    {
+        return array_values(array_filter(
+            $items,
+            fn ($item) => ($item['kind'] ?? null) !== 'admin',
+        ));
     }
 
     /** @return array<string, mixed> */
@@ -144,7 +164,12 @@ class HomePageService
             // Table not migrated yet — fall back to the design defaults.
         }
 
-        return $this->merge(HomeContentDefaults::content(), $stored);
+        $content = $this->merge(HomeContentDefaults::content(), $stored);
+
+        $items = $this->withoutAdminItems((array) $content['login']['items']);
+        $content['login']['items'] = $items !== [] ? $items : HomeContentDefaults::content()['login']['items'];
+
+        return $content;
     }
 
     /**

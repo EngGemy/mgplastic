@@ -22,6 +22,7 @@
 @include('website.home.pipes')
 @include('website.home.quality')
 @include('website.home.map')
+@include('website.home.distributors')
 @include('website.home.network')
 @include('website.home.app')
 @include('website.home.login')
@@ -33,10 +34,15 @@
 @include('website.home.sheet')
 @endsection
 
+@push('head')
+<link rel="stylesheet" href="{{ asset('css/distributors.css') }}?v={{ $ver('css/distributors.css') }}">
+@endpush
+
 @push('scripts')
 <script>window.MG_HOME = @json($config, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);</script>
 <script src="{{ asset('js/home-typewriter.js') }}?v={{ $ver('js/home-typewriter.js') }}"></script>
 <script src="{{ asset('js/home.js') }}?v={{ $ver('js/home.js') }}"></script>
+<script src="{{ asset('js/distributors.js') }}?v={{ $ver('js/distributors.js') }}"></script>
 <script>
 (function(){var m=document.getElementById('lgMenu');if(!m)return;var b=m.querySelector('.lg-btn');
 b.addEventListener('click',function(e){e.stopPropagation();var o=m.classList.toggle('open');b.setAttribute('aria-expanded',o)});
