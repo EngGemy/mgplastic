@@ -20,6 +20,17 @@ class HomePageService
 {
     public const CACHE_KEY = 'home.page.raw.v1';
 
+    /** Render from design defaults only (fallback when live data cannot be rendered). */
+    private bool $defaultsOnly = false;
+
+    public function useDefaultsOnly(): static
+    {
+        $copy = clone $this;
+        $copy->defaultsOnly = true;
+
+        return $copy;
+    }
+
     public const CACHE_TTL = 3600;
 
     public static function forget(): void
@@ -64,6 +75,14 @@ class HomePageService
      */
     public function raw(): array
     {
+        if ($this->defaultsOnly) {
+            return [
+                'content' => HomeContentDefaults::content(),
+                'products' => HomeContentDefaults::products(),
+                'cities' => HomeContentDefaults::cities(),
+            ];
+        }
+
         $build = fn () => [
             'content' => $this->content(),
             'products' => $this->products(),

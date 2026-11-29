@@ -208,6 +208,17 @@ class HomePageTest extends TestCase
         $this->assertStringContainsString('home/p00.webp', $html);
     }
 
+    public function test_homepage_falls_back_to_defaults_when_live_content_breaks(): void
+    {
+        // A malformed stored login item used to make the whole homepage 500.
+        WebsiteSetting::instance()->update(['home_content' => ['login' => ['items' => ['broken']]]]);
+
+        $this->get('/')
+            ->assertOk()
+            ->assertSee('صُنعت في ليبيا.', false)
+            ->assertSee('دخول الإدارة', false);
+    }
+
     public function test_other_public_pages_still_render(): void
     {
         $this->get('/contact')->assertOk();

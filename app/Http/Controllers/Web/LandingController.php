@@ -13,9 +13,28 @@ class LandingController extends Controller
         protected HomePageService $home,
     ) {}
 
+    /**
+     * Never let the homepage 500. Each tier that fails is reported to the log
+     * (so the real cause is still visible) and the next, safer tier renders:
+     *  1. live content from the admin panel,
+     *  2. the design defaults only (the new design, without DB overrides),
+     *  3. the legacy landing page.
+     */
     public function index()
     {
-        return view('website.home', $this->home->viewData());
+        try {
+            return view('website.home', $this->home->viewData())->render();
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        try {
+            return view('website.home', $this->home->useDefaultsOnly()->viewData())->render();
+        } catch (\Throwable $e) {
+            report($e);
+        }
+
+        return view('website.landing', $this->landing->data());
     }
 
     public function terms()
