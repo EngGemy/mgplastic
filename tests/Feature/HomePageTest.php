@@ -193,6 +193,21 @@ class HomePageTest extends TestCase
         $this->assertStringNotContainsString('موزع الجملة</b>', $html);
     }
 
+    public function test_bundled_images_resolve_even_when_not_yet_on_the_storage_disk(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+
+        $this->assertFileExists(resource_path('home-assets/logo.webp'));
+        $this->assertNotNull(\App\Support\HomeImage::url('home/logo.webp'));
+        $this->assertNotNull(\App\Support\HomeImage::url('home/p00.webp'));
+        $this->assertTrue(\Illuminate\Support\Facades\Storage::disk('public')->exists('home/logo.webp'));
+        $this->assertNull(\App\Support\HomeImage::url('home/does-not-exist.webp'));
+
+        $html = $this->get('/')->assertOk()->getContent();
+        $this->assertStringContainsString('home/logo.webp', $html);
+        $this->assertStringContainsString('home/p00.webp', $html);
+    }
+
     public function test_other_public_pages_still_render(): void
     {
         $this->get('/contact')->assertOk();
