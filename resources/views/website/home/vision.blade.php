@@ -18,8 +18,7 @@
         <p class="mani-msg tw" data-tw>{{ $t($mission['text']) }}</p>
       </div>
       @endif
-    </div>
-    <div class="wrap tw-ctl-wrap">
+      {{-- Controls sit in the grid: in normal flow, and outside the dimmed text columns. --}}
       <div class="tw-ctl" id="twCtl" hidden
            data-enable="{{ $v['sound_enable'] }}" data-on="{{ $v['sound_on'] }}" data-off="{{ $v['sound_off'] }}">
         <button type="button" class="tw-btn" id="twSound" aria-pressed="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="sp" d="M4 9v6h4l5 4V5L8 9z"/><path class="sw" d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/><path class="sx" d="M16 9l5 6M21 9l-5 6"/></svg><span></span></button>
