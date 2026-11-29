@@ -5,6 +5,7 @@ namespace App\Services;
 use App\Models\HomeMapCity;
 use App\Models\Product;
 use App\Models\WebsiteSetting;
+use App\Support\AdminPanelPath;
 use App\Support\HomeContentDefaults;
 use App\Support\HomeImage;
 use Illuminate\Support\Facades\Cache;
@@ -44,6 +45,8 @@ class HomePageService
             'logoUrl' => $logo,
             'whatsapp' => $whatsapp,
             'portalUrl' => route('portal'),
+            'loginUrls' => $this->loginUrls(),
+            'loginItems' => $this->loginItems($c['login']['items']),
             'cities' => $raw['cities'],
             'products' => collect($raw['products'])
                 ->map(fn (array $p) => $p + ['url' => HomeImage::url($p['image'])])
@@ -72,6 +75,43 @@ class HomePageService
         } catch (\Throwable) {
             return $build();
         }
+    }
+
+    /**
+     * Default destination per account kind (an admin-entered URL always wins).
+     *
+     * @return array<string, string>
+     */
+    public function loginUrls(): array
+    {
+        return [
+            'admin' => url(AdminPanelPath::url()),
+            'distributor' => url('/distributor'),
+            'trader' => url('/trader'),
+            'plumber' => (string) (config('portal.plumber_app_url') ?: '#app'),
+            'custom' => route('portal'),
+        ];
+    }
+
+    /**
+     * @param  list<array<string, mixed>>  $items
+     * @return list<array<string, mixed>>
+     */
+    public function loginItems(array $items): array
+    {
+        $defaults = $this->loginUrls();
+
+        return collect($items)
+            ->map(function (array $item) use ($defaults): array {
+                $href = trim((string) ($item['url'] ?? ''));
+                $item['href'] = $href !== '' ? $href : ($defaults[$item['kind'] ?? 'custom'] ?? $defaults['custom']);
+                $item['external'] = (bool) preg_match('#^https?://#i', $item['href'])
+                    && ! str_starts_with($item['href'], url('/'));
+
+                return $item;
+            })
+            ->values()
+            ->all();
     }
 
     /** @return array<string, mixed> */

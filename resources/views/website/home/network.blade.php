@@ -24,7 +24,7 @@
       </div>
       <div class="portals">
         @foreach ($n['portals'] as $i => $portal)
-        <a class="portal" href="{{ filled($portal['url'] ?? null) ? $portal['url'] : $portalUrl }}" target="_blank" rel="noopener" data-rv style="--d:{{ ($i + 1) * .06 }}s"><i><svg viewBox="0 0 24 24"><x-home.icon set="portal" :name="$portal['icon'] ?? 'user'" /></svg></i><span><b>{{ $portal['title'] ?? '' }}</b><span>{{ $portal['text'] ?? '' }}</span></span><span class="go">‹</span></a>
+        <a class="portal" href="{{ filled($portal['url'] ?? null) ? $portal['url'] : ([$loginUrls['distributor'], $loginUrls['trader'], $loginUrls['plumber']][$i] ?? $portalUrl) }}" target="_blank" rel="noopener" data-rv style="--d:{{ ($i + 1) * .06 }}s"><i><svg viewBox="0 0 24 24"><x-home.icon set="portal" :name="$portal['icon'] ?? 'user'" /></svg></i><span><b>{{ $portal['title'] ?? '' }}</b><span>{{ $portal['text'] ?? '' }}</span></span><span class="go">‹</span></a>
         @endforeach
       </div>
     </div>
