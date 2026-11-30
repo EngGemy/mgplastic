@@ -467,7 +467,7 @@ document.addEventListener('DOMContentLoaded', () => {
   }).addTo(map);
 
   const icon = L.divIcon({
-    html: `<div style="width:44px;height:44px;background:#1a56db;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 4px 12px rgba(26,86,219,.4);display:flex;align-items:center;justify-content:center"><div style="transform:rotate(45deg);color:#fff;font-family:monospace;font-weight:700;font-size:10px">MG</div></div>`,
+    html: `<div style="width:44px;height:44px;background:#148A41;border-radius:50% 50% 50% 0;transform:rotate(-45deg);border:3px solid #fff;box-shadow:0 4px 12px rgba(20,138,65,.4);display:flex;align-items:center;justify-content:center"><div style="transform:rotate(45deg);color:#fff;font-family:monospace;font-weight:700;font-size:10px">MG</div></div>`,
     iconSize: [44, 44],
     iconAnchor: [22, 44],
     popupAnchor: [0, -48],

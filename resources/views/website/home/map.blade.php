@@ -15,8 +15,8 @@
     <div>
       <svg id="libya" viewBox="0 0 670 590" role="img" aria-label="{{ $m['map_label'] }}">
         <defs>
-          <linearGradient id="lyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#173E86"/><stop offset="1" stop-color="#0C2557"/></linearGradient>
-          <linearGradient id="rg"><stop offset="0" stop-color="#6FE3A1"/><stop offset="1" stop-color="#5B8DFF"/></linearGradient>
+          <linearGradient id="lyg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#145A38"/><stop offset="1" stop-color="#0A3D26"/></linearGradient>
+          <linearGradient id="rg"><stop offset="0" stop-color="#6FE3A1"/><stop offset="1" stop-color="#4F83E8"/></linearGradient>
           <pattern id="dg" width="14" height="14" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="rgba(255,255,255,.06)"/></pattern>
         </defs>
         <rect width="670" height="590" fill="url(#dg)"/>
