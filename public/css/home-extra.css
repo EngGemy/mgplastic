@@ -6,14 +6,14 @@
 .lg-menu .lg-btn svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2}
 .lg-menu .lg-btn .chev{width:12px;height:12px;transition:transform .3s var(--e)}
 .lg-menu.open .lg-btn .chev{transform:rotate(180deg)}
-.top.light .lg-btn{background:rgba(11,26,51,.06);color:var(--ink);border-color:rgba(11,26,51,.12)}
-.lg-pop{position:absolute;top:calc(100% + 12px);inset-inline-end:0;width:320px;background:#fff;color:var(--ink);border-radius:22px;padding:10px;box-shadow:0 30px 70px -24px rgba(6,20,49,.55),0 0 0 1px rgba(11,26,51,.06);opacity:0;visibility:hidden;transform:translateY(-8px);transition:all .3s var(--e);z-index:5}
+.top.light .lg-btn{background:rgba(10,31,20,.06);color:var(--ink);border-color:rgba(10,31,20,.12)}
+.lg-pop{position:absolute;top:calc(100% + 12px);inset-inline-end:0;width:320px;background:#fff;color:var(--ink);border-radius:22px;padding:10px;box-shadow:0 30px 70px -24px rgba(5,38,24,.55),0 0 0 1px rgba(10,31,20,.06);opacity:0;visibility:hidden;transform:translateY(-8px);transition:all .3s var(--e);z-index:5}
 .lg-menu.open .lg-pop,.lg-menu:hover .lg-pop,.lg-menu:focus-within .lg-pop{opacity:1;visibility:visible;transform:none}
 .lg-pop::before{content:"";position:absolute;top:-14px;inset-inline:0;height:14px}
 .lg-pop a{display:flex;align-items:center;gap:14px;padding:12px;border-radius:16px;transition:background .25s}
 .lg-pop a:hover,.lg-pop a:focus-visible{background:var(--paper);outline:0}
-.lg-pop i{width:42px;height:42px;flex:none;border-radius:13px;display:grid;place-items:center;background:rgba(30,76,167,.08)}
-.lg-pop i svg{width:20px;height:20px;stroke:var(--blue);fill:none;stroke-width:2}
+.lg-pop i{width:42px;height:42px;flex:none;border-radius:13px;display:grid;place-items:center;background:rgba(31,168,83,.08)}
+.lg-pop i svg{width:20px;height:20px;stroke:var(--brand);fill:none;stroke-width:2}
 .lg-pop b{display:block;font:800 15px var(--fd);line-height:1.4}
 .lg-pop small{display:block;font:500 12.5px var(--fb);color:var(--mute);line-height:1.5}
 
@@ -22,9 +22,10 @@
 .lgn .lead{margin-top:14px}
 .lg-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-top:44px}
 .lg-card{display:flex;flex-direction:column;gap:6px;background:var(--paper);border:1px solid var(--line);border-radius:26px;padding:26px 22px 22px;transition:transform .35s var(--e),box-shadow .35s,background .35s}
-.lg-card:hover{transform:translateY(-6px);background:#fff;box-shadow:0 26px 50px -28px rgba(11,26,51,.45)}
-.lg-card i{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;background:var(--blue);margin-bottom:14px;box-shadow:0 14px 28px -14px rgba(30,76,167,.8)}
-.lg-card:nth-child(1) i{background:var(--night)}
+.lg-card:hover{transform:translateY(-6px);background:#fff;box-shadow:0 26px 50px -28px rgba(10,31,20,.45)}
+.lg-card i{width:56px;height:56px;border-radius:18px;display:grid;place-items:center;background:var(--brand);margin-bottom:14px;box-shadow:0 14px 28px -14px rgba(31,168,83,.8)}
+.lg-card:nth-child(1) i{background:var(--navy2)}
+.lg-card:nth-child(2) i{background:var(--blue);box-shadow:0 14px 28px -14px rgba(30,76,167,.8)}
 .lg-card:nth-child(3) i{background:var(--green);box-shadow:0 14px 28px -14px rgba(31,168,83,.8)}
 .lg-card:nth-child(4) i{background:#D97706;box-shadow:0 14px 28px -14px rgba(217,119,6,.8)}
 .lg-card i svg{width:26px;height:26px;stroke:#fff;fill:none;stroke-width:2}
@@ -61,8 +62,8 @@
 .mani-wrap{display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:clamp(30px,5.5vw,92px);align-items:start}
 .mani-wrap.solo{grid-template-columns:minmax(0,1fr)}
 .mani .mani-txt{max-width:none;font-size:clamp(26px,3.5vw,52px);line-height:1.55}
-.mani .mani-msg{margin:0;font:500 clamp(17px,1.6vw,23px)/2 var(--fb);color:#C9D8F5}
-.mani .mani-mission{padding-inline-start:clamp(22px,2.6vw,40px);border-inline-start:2px solid transparent;border-image:linear-gradient(180deg,#6FE3A1,rgba(61,123,255,.55) 70%,transparent) 1;position:relative}
+.mani .mani-msg{margin:0;font:500 clamp(17px,1.6vw,23px)/2 var(--fb);color:#CFE5D6}
+.mani .mani-mission{padding-inline-start:clamp(22px,2.6vw,40px);border-inline-start:2px solid transparent;border-image:linear-gradient(180deg,#6FE3A1,rgba(46,204,113,.55) 70%,transparent) 1;position:relative}
 .mani .mani-mission .kick{color:#6FE3A1}
 
 .mani .tw .w{opacity:1;transition:none}
@@ -73,7 +74,7 @@
 .tw .g{color:transparent}
 .tw .t{position:absolute;top:0;inset-inline-start:0;white-space:nowrap;pointer-events:none;color:inherit}
 .tw .hl .t{color:#6FE3A1}
-.tw .w.cur .t{text-shadow:0 0 26px rgba(143,180,255,.55)}
+.tw .w.cur .t{text-shadow:0 0 26px rgba(143,227,176,.55)}
 .tw .w.cur .t::after{content:"";display:inline-block;width:.11em;height:.92em;margin-inline-start:.07em;vertical-align:-.1em;border-radius:2px;background:#6FE3A1;box-shadow:0 0 16px rgba(111,227,161,.9);animation:twBlink 1s steps(1) infinite}
 .tw .w.cur.k .t::after{animation:none}
 @keyframes twBlink{50%{opacity:0}}
@@ -84,7 +85,7 @@
 
 .tw-ctl{grid-column:1 / -1;display:flex;flex-wrap:wrap;gap:10px;margin-top:clamp(6px,1.6vh,18px)}
 .tw-ctl[hidden]{display:none}
-.tw-btn{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:0 20px;border-radius:99px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#DCE7FF;font:600 14px var(--fd);cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:background .25s,border-color .25s,color .25s,transform .2s}
+.tw-btn{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:0 20px;border-radius:99px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.07);color:#DDEFE3;font:600 14px var(--fd);cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:background .25s,border-color .25s,color .25s,transform .2s}
 .tw-btn:hover{background:rgba(255,255,255,.14)}
 .tw-btn:active{transform:scale(.96)}
 .tw-btn svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
@@ -109,12 +110,12 @@
 /* =========================================================
    Polish: keyboard focus, contrast, tap targets
    ========================================================= */
-:focus-visible{outline:3px solid var(--blue);outline-offset:3px;border-radius:6px}
-.dark :focus-visible,.hero :focus-visible,#top :focus-visible,footer :focus-visible{outline-color:#8FB4FF}
+:focus-visible{outline:3px solid var(--brand);outline-offset:3px;border-radius:6px}
+.dark :focus-visible,.hero :focus-visible,#top :focus-visible,footer :focus-visible{outline-color:#8FE3B0}
 .btn:focus-visible,.tw-btn:focus-visible{border-radius:99px}
 input:focus-visible,select:focus-visible,textarea:focus-visible{outline-offset:1px}
 @media (max-width:900px){
-  .tabbar a{color:#55657F;font-size:11.5px}
-  .tabbar a.on{color:var(--blue)}
+  .tabbar a{color:#4E6457;font-size:11.5px}
+  .tabbar a.on{color:var(--brand)}
 }.ft-login a{display:inline-flex;align-items:center;min-height:44px;padding-inline:4px}
 @media (max-width:900px){.m-act a{width:44px;height:44px;border-radius:14px}}

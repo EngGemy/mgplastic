@@ -63,15 +63,15 @@
 @break
 {{-- Lab animations (viewBox 200x110) --}}
 @case('lab.gauge')
-<path d="M30 92a70 70 0 0 1 140 0" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="12" stroke-linecap="round"/><path d="M30 92a70 70 0 0 1 140 0" fill="none" stroke="url(#gg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="220" stroke-dashoffset="40"/><defs><linearGradient id="gg"><stop offset="0" stop-color="#1FA853"/><stop offset="1" stop-color="#3D7BFF"/></linearGradient></defs><line class="needle" x1="100" y1="92" x2="100" y2="34" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="100" cy="92" r="8" fill="#fff"/>
+<path d="M30 92a70 70 0 0 1 140 0" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="12" stroke-linecap="round"/><path d="M30 92a70 70 0 0 1 140 0" fill="none" stroke="url(#gg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="220" stroke-dashoffset="40"/><defs><linearGradient id="gg"><stop offset="0" stop-color="#1FA853"/><stop offset="1" stop-color="#3FD27F"/></linearGradient></defs><line class="needle" x1="100" y1="92" x2="100" y2="34" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="100" cy="92" r="8" fill="#fff"/>
 @break
 @case('lab.press')
-<g class="press"><rect x="60" y="4" width="80" height="14" rx="4" fill="#8FB4FF"/><rect x="94" y="0" width="12" height="8" fill="#8FB4FF"/></g><g class="squash"><rect x="72" y="36" width="56" height="60" rx="10" fill="none" stroke="#fff" stroke-width="5"/></g><rect x="50" y="98" width="100" height="8" rx="4" fill="rgba(255,255,255,.3)"/>
+<g class="press"><rect x="60" y="4" width="80" height="14" rx="4" fill="#8FE3B0"/><rect x="94" y="0" width="12" height="8" fill="#8FE3B0"/></g><g class="squash"><rect x="72" y="36" width="56" height="60" rx="10" fill="none" stroke="#fff" stroke-width="5"/></g><rect x="50" y="98" width="100" height="8" rx="4" fill="rgba(255,255,255,.3)"/>
 @break
 @case('lab.flask')
 <path d="M86 8h28M90 8v30l-26 52a8 8 0 0 0 7 12h58a8 8 0 0 0 7-12l-26-52V8" fill="none" stroke="#fff" stroke-width="4" stroke-linejoin="round"/><path d="M72 76h56l8 16a6 6 0 0 1-5 8H69a6 6 0 0 1-5-8z" fill="#1FA853" opacity=".8"/><circle class="bub" cx="92" cy="84" r="4" fill="#9FE9BF"/><circle class="bub" cx="108" cy="88" r="3" fill="#9FE9BF" style="animation-delay:.8s"/><circle class="bub" cx="100" cy="80" r="3.5" fill="#9FE9BF" style="animation-delay:1.6s"/>
 @break
 @case('lab.stretch')
-<rect class="armL" x="18" y="38" width="22" height="34" rx="5" fill="#8FB4FF"/><rect class="armR" x="160" y="38" width="22" height="34" rx="5" fill="#8FB4FF"/><rect class="stretch" x="60" y="47" width="80" height="16" rx="8" fill="none" stroke="#fff" stroke-width="4"/><path d="M40 55h20M140 55h20" stroke="#fff" stroke-width="4"/>
+<rect class="armL" x="18" y="38" width="22" height="34" rx="5" fill="#8FE3B0"/><rect class="armR" x="160" y="38" width="22" height="34" rx="5" fill="#8FE3B0"/><rect class="stretch" x="60" y="47" width="80" height="16" rx="8" fill="none" stroke="#fff" stroke-width="4"/><path d="M40 55h20M140 55h20" stroke="#fff" stroke-width="4"/>
 @break
 @endswitch
