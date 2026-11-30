@@ -31,7 +31,7 @@
         </div>
     @empty
         <div class="slide active">
-            <div class="slide-bg" style="background:linear-gradient(135deg,#0d2d6e 0%,#1a56db 100%)"></div>
+            <div class="slide-bg" style="background:linear-gradient(135deg,#0A3D26 0%,#148A41 100%)"></div>
             <div class="slide-overlay"></div>
             <div class="slide-content">
                 <span class="slide-tag">MG Plastic</span>

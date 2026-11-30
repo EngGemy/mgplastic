@@ -53,7 +53,7 @@ class WebsiteContentSeeder extends Seeder
                     'cta_primary_url' => '#catalog',
                     'cta_secondary_text' => 'عن الشركة',
                     'cta_secondary_url' => '#about',
-                    'background_style' => 'background:linear-gradient(135deg,#0d2d6e 0%,#1a56db 100%)',
+                    'background_style' => 'background:linear-gradient(135deg,#0A3D26 0%,#148A41 100%)',
                 ],
                 [
                     'tag' => 'Points Distribution System',
@@ -73,7 +73,7 @@ class WebsiteContentSeeder extends Seeder
                     'cta_primary_url' => '#catalog',
                     'cta_secondary_text' => 'تواصل معنا',
                     'cta_secondary_url' => '#contact',
-                    'background_style' => 'background:linear-gradient(135deg,#1a3a6e 0%,#0891b2 100%)',
+                    'background_style' => 'background:linear-gradient(135deg,#10563A 0%,#1E4CA7 100%)',
                 ],
                 [
                     'tag' => 'Network of Partners',
