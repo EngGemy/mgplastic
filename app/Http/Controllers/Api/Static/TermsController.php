@@ -3,35 +3,40 @@
 namespace App\Http\Controllers\Api\Static;
 
 use App\Http\Controllers\Controller;
-use App\Http\Resources\TermsResource;
 use App\Models\TermsCondition;
+use App\Support\LegalContentDefaults;
 use Illuminate\Http\Request;
 
 class TermsController extends Controller
 {
     public function show(Request $request)
     {
-        $terms = TermsCondition::with('translations')->first();
-        if (! $terms) {
-            return response()->json([
-                'status'  => false,
-                'message' => 'Terms not found.',
-            ], 404);
-        }
-
-        // For header only (resource also resolves language internally)
-        $raw  = (string) $request->header('Accept-Language', 'en');
-        $lang = substr(strtolower(str_replace('_','-',$raw)), 0, 2);
-        if (! in_array($lang, ['ar','en'], true)) {
-            $lang = 'en';
-        }
+        $lang = $this->lang($request);
+        $page = LegalContentDefaults::resolve(
+            TermsCondition::with('translations')->first(),
+            'terms',
+            $lang,
+        );
 
         return response()
             ->json([
-                'status'  => true,
+                'status' => true,
                 'message' => 'Terms retrieved successfully',
-                'data'    => new TermsResource($terms),
+                'data' => [
+                    'accepted_language' => $lang,
+                    'title' => $page['title'],
+                    'content' => api_plain_text($page['content']),
+                    'updated_at' => optional(TermsCondition::query()->value('updated_at'))?->toISOString(),
+                ],
             ])
             ->header('Content-Language', $lang);
+    }
+
+    protected function lang(Request $request): string
+    {
+        $raw = (string) $request->header('Accept-Language', 'ar');
+        $lang = substr(str_replace('_', '-', strtolower($raw)), 0, 2);
+
+        return in_array($lang, ['ar', 'en'], true) ? $lang : 'ar';
     }
 }

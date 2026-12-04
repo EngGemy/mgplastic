@@ -2,23 +2,25 @@
 
 namespace Database\Seeders;
 
-use Illuminate\Database\Seeder;
 use App\Models\TermsCondition;
+use App\Support\LegalContentDefaults;
+use Illuminate\Database\Seeder;
 
 class TermsConditionSeeder extends Seeder
 {
     public function run(): void
     {
-        TermsCondition::create([
-            'slug' => 'mg-terms',
-            'en' => [
-                'title' => 'Terms and Conditions',
-                'content' => 'These are the English terms and conditions for MG company mobile app.',
-            ],
-            'ar' => [
-                'title' => 'الشروط والأحكام',
-                'content' => 'هذه هي الشروط والأحكام باللغة العربية لتطبيق شركة MG.',
-            ],
-        ]);
+        $ar = LegalContentDefaults::terms('ar');
+        $en = LegalContentDefaults::terms('en');
+
+        $terms = TermsCondition::query()->firstOrNew(['slug' => LegalContentDefaults::TERMS_SLUG]);
+        $terms->slug = LegalContentDefaults::TERMS_SLUG;
+        $terms->save();
+
+        $terms->translateOrNew('ar')->title = $ar['title'];
+        $terms->translateOrNew('ar')->content = $ar['content'];
+        $terms->translateOrNew('en')->title = $en['title'];
+        $terms->translateOrNew('en')->content = $en['content'];
+        $terms->save();
     }
 }

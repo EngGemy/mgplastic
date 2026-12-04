@@ -39,30 +39,29 @@ class LandingController extends Controller
 
     public function terms()
     {
-        return view('website.legal', [
-            'pageTitle' => 'الشروط والأحكام',
-            'record' => $this->landing->termsContent(),
-            'settings' => \App\Models\WebsiteSetting::instance(),
-            'socialLinks' => \App\Models\SocialMedia::query()->orderBy('id')->get(),
-        ]);
+        return $this->legalPage('الشروط والأحكام', $this->landing->termsPage('ar'));
     }
 
     public function privacy()
     {
-        return view('website.legal', [
-            'pageTitle' => 'سياسة الخصوصية',
-            'record' => $this->landing->privacyContent(),
-            'settings' => \App\Models\WebsiteSetting::instance(),
-            'socialLinks' => \App\Models\SocialMedia::query()->orderBy('id')->get(),
-        ]);
+        return $this->legalPage('سياسة الخصوصية', $this->landing->privacyPage('ar'));
     }
 
     /** Alias for /policy — same content as terms & conditions. */
     public function policy()
     {
+        return $this->legalPage('السياسات والشروط', $this->landing->termsPage('ar'));
+    }
+
+    /**
+     * @param  array{title: string, content: string, from_defaults: bool}  $page
+     */
+    protected function legalPage(string $pageTitle, array $page)
+    {
         return view('website.legal', [
-            'pageTitle' => 'السياسات والشروط',
-            'record' => $this->landing->termsContent(),
+            'pageTitle' => $pageTitle,
+            'contentTitle' => $page['title'],
+            'bodyHtml' => $page['content'],
             'settings' => \App\Models\WebsiteSetting::instance(),
             'socialLinks' => \App\Models\SocialMedia::query()->orderBy('id')->get(),
         ]);

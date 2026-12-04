@@ -4,9 +4,9 @@ namespace App\Services;
 
 use App\Models\City;
 use App\Models\Country;
+use App\Models\Privacy;
 use App\Models\Product;
 use App\Models\ProductCategory;
-use App\Models\Privacy;
 use App\Models\Slider;
 use App\Models\SocialMedia;
 use App\Models\TermsCondition;
@@ -14,6 +14,7 @@ use App\Models\Testimonial;
 use App\Models\WebsiteService;
 use App\Models\WebsiteSetting;
 use App\Models\WebsiteStat;
+use App\Support\LegalContentDefaults;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Str;
 
@@ -53,6 +54,22 @@ class LandingPageService
     public function privacyContent(): ?Privacy
     {
         return Privacy::with('translations')->first();
+    }
+
+    /**
+     * @return array{title: string, content: string, from_defaults: bool}
+     */
+    public function privacyPage(string $locale = 'ar'): array
+    {
+        return LegalContentDefaults::resolve($this->privacyContent(), 'privacy', $locale);
+    }
+
+    /**
+     * @return array{title: string, content: string, from_defaults: bool}
+     */
+    public function termsPage(string $locale = 'ar'): array
+    {
+        return LegalContentDefaults::resolve($this->termsContent(), 'terms', $locale);
     }
 
     protected function libyaCountryId(): ?int

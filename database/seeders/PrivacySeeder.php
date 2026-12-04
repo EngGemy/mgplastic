@@ -3,20 +3,24 @@
 namespace Database\Seeders;
 
 use App\Models\Privacy;
-use Illuminate\Database\Console\Seeds\WithoutModelEvents;
+use App\Support\LegalContentDefaults;
 use Illuminate\Database\Seeder;
 
 class PrivacySeeder extends Seeder
 {
-    /**
-     * Run the database seeds.
-     */
     public function run(): void
     {
-        Privacy::create([
-            'slug' => 'mg-privacy',
-            'en' => ['title' => 'Privacy Policy', 'content' => 'English Privacy...'],
-            'ar' => ['title' => 'سياسة الخصوصية', 'content' => 'الخصوصية بالعربية...'],
-        ]);
+        $ar = LegalContentDefaults::privacy('ar');
+        $en = LegalContentDefaults::privacy('en');
+
+        $privacy = Privacy::query()->firstOrNew(['slug' => LegalContentDefaults::PRIVACY_SLUG]);
+        $privacy->slug = LegalContentDefaults::PRIVACY_SLUG;
+        $privacy->save();
+
+        $privacy->translateOrNew('ar')->title = $ar['title'];
+        $privacy->translateOrNew('ar')->content = $ar['content'];
+        $privacy->translateOrNew('en')->title = $en['title'];
+        $privacy->translateOrNew('en')->content = $en['content'];
+        $privacy->save();
     }
 }

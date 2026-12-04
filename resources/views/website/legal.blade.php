@@ -1,6 +1,7 @@
 @extends('layouts.website')
 
 @section('title', $pageTitle.' — '.($settings->site_name ?? 'MG Plastic'))
+@section('description', $pageTitle.' لشركة MG Plastic — موقع وتطبيقات الشبكة.')
 
 @section('content')
     <nav id="nav" style="position:relative">
@@ -23,18 +24,19 @@
     <section style="padding:120px 5vw 60px;background:#fff;min-height:60vh">
         <div class="sec-inner" style="max-width:800px">
             <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.14em;color:var(--hint);text-transform:uppercase;margin-bottom:10px">Legal</div>
-            <h1 class="sec-h2" style="font-family:'Amiri',serif;margin-bottom:24px">{{ $pageTitle }}</h1>
-            <div style="font-size:15px;color:var(--muted);line-height:1.9">
-                @if($record)
-                    <h2 style="font-size:1.2rem;color:var(--ink);margin-bottom:12px">{{ optional($record->translate('ar'))->title ?? optional($record->translate('en'))->title }}</h2>
-                    {!! nl2br(e(optional($record->translate('ar'))->content ?? optional($record->translate('en'))->content ?? '')) !!}
-                @else
-                    <p>المحتوى غير متوفر حالياً. يمكن إدارته من لوحة التحكم.</p>
-                @endif
+            <h1 class="sec-h2" style="font-family:'Amiri',serif;margin-bottom:12px">{{ $pageTitle }}</h1>
+            @if (! empty($contentTitle) && $contentTitle !== $pageTitle)
+                <h2 style="font-size:1.15rem;color:var(--ink);margin:0 0 20px;font-weight:700">{{ $contentTitle }}</h2>
+            @endif
+
+            <div class="legal-body" style="font-size:15px;color:var(--muted);line-height:1.9">
+                {!! $bodyHtml !!}
             </div>
 
             <div style="margin-top:40px;padding-top:24px;border-top:1px solid var(--border);display:flex;flex-wrap:wrap;gap:14px">
                 <a href="{{ route('privacy') }}" style="color:var(--blue);font-weight:600;text-decoration:none">سياسة الخصوصية</a>
+                <span style="color:var(--border)">|</span>
+                <a href="{{ route('privacy') }}#account-deletion" style="color:var(--blue);font-weight:600;text-decoration:none">حذف الحساب</a>
                 <span style="color:var(--border)">|</span>
                 <a href="{{ route('policy') }}" style="color:var(--blue);font-weight:600;text-decoration:none">السياسات والشروط</a>
                 <span style="color:var(--border)">|</span>
@@ -44,6 +46,16 @@
             </div>
         </div>
     </section>
+
+    <style>
+        .legal-body h3{color:var(--ink);font-size:1.05rem;font-weight:800;margin:28px 0 10px;line-height:1.45}
+        .legal-body p{margin:0 0 14px}
+        .legal-body ul,.legal-body ol{margin:0 0 16px;padding-inline-start:1.35rem}
+        .legal-body li{margin:0 0 8px}
+        .legal-body a{color:var(--blue);font-weight:600;text-decoration:underline;text-underline-offset:2px}
+        .legal-body strong{color:var(--ink)}
+        #account-deletion{scroll-margin-top:96px}
+    </style>
 
     <footer style="background:var(--ink);padding:32px 5vw;margin-top:0">
         <div style="max-width:1200px;margin:0 auto;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:16px">
