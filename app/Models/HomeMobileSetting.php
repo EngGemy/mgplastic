@@ -62,7 +62,7 @@ class HomeMobileSetting extends Model
             'banner_cta_link' => 'mgplastic://catalog',
             'banner_image' => null,
             'banner_is_active' => true,
-            'main_sections_title' => 'الأقسام الرئيسية',
+            'main_sections_title' => 'كل التصنيفات',
             'new_products_title' => 'جديد منتجات MG',
             'stores_title' => 'المتاجر',
             'layout_version' => 1,

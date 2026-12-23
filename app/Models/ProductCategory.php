@@ -180,6 +180,30 @@ class ProductCategory extends Model
     }
 
     /**
+     * Hex tint for home / catalog cards, derived from the category color or family.
+     */
+    public function displayColor(): string
+    {
+        $blob = mb_strtolower(trim(implode(' ', array_filter([
+            (string) $this->slug,
+            $this->normalizedDisplayName('ar'),
+            $this->normalizedDisplayName('en'),
+        ]))));
+
+        return match (true) {
+            Str::contains($blob, ['ذهب', 'gold']) => '#C9A227',
+            Str::contains($blob, ['برتق', 'orange']) => '#F97316',
+            Str::contains($blob, ['رماد', 'grey', 'gray']) => '#6B7280',
+            Str::contains($blob, ['ابار', 'آبار', 'well']) => '#0F766E',
+            Str::contains($blob, ['اوروب', 'أوروب', 'europ', 'european']) => '#2563EB',
+            Str::contains($blob, ['امريك', 'أمريك', 'american', 'astm']) => '#1D4ED8',
+            $this->isAccessoriesFamily() => '#059669',
+            Str::contains($blob, ['انابيب', 'أنابيب', 'مواسير', 'pipe']) => '#1E40AF',
+            default => '#0D80F2',
+        };
+    }
+
+    /**
      * Short card blurb for mobile home / systems (plain text, ≤120 chars).
      */
     public function shortDescription(?string $locale = null): ?string
