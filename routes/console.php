@@ -25,6 +25,12 @@ Schedule::command('whatsapp:prune-logs --days=60')->dailyAt('03:15')->withoutOve
 Schedule::command('whatsapp:prune-cards --days=7')->dailyAt('03:30')->withoutOverlapping();
 Schedule::command('queue:prune-failed --hours=168')->dailyAt('03:40')->withoutOverlapping();
 
+// Incremental (manifest-based): only new/changed uploads are recompressed.
+Schedule::command('media:optimize --thumbs')
+    ->hourlyAt(20)
+    ->withoutOverlapping()
+    ->runInBackground();
+
 /*
 | Reputation / warranty / reminders (Africa/Tripoli)
 | Disable any job with REPUTATION_ENABLED / WARRANTY_ENABLED / REMINDERS_ENABLED env flags

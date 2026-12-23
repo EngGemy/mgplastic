@@ -117,6 +117,8 @@ class Product extends Model
                 return;
             }
 
+            app(\App\Services\ImageOptimizer::class)->optimizeQuietly($source);
+
             try {
                 $thumb = app(\App\Services\ImageThumbnailService::class)
                     ->makeProductThumb($source, 320);
