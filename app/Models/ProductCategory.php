@@ -47,6 +47,8 @@ class ProductCategory extends Model
                 return;
             }
 
+            app(\App\Services\ImageOptimizer::class)->optimizeQuietly((string) $category->image);
+
             try {
                 $thumb = app(\App\Services\ImageThumbnailService::class)
                     ->makeCategoryThumb((string) $category->image, 400);

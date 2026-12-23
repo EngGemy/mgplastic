@@ -22,6 +22,12 @@ class ProductImage extends Model
             }
         });
 
+        static::saved(function (self $row) {
+            if ($row->wasChanged('image') || $row->wasRecentlyCreated) {
+                app(\App\Services\ImageOptimizer::class)->optimizeQuietly($row->image);
+            }
+        });
+
         static::deleting(function (self $row) {
             if (filled($row->image)) {
                 Storage::disk('public')->delete($row->image);
