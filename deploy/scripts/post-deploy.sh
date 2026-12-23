@@ -64,4 +64,9 @@ echo "==> Bringing application up"
 php artisan up
 trap - EXIT
 
+# Idempotent (existing thumbnails are skipped); runs in the background so deploy stays fast.
+echo "==> Backfilling image thumbnails in background (storage/logs/media-thumbs.log)"
+nohup sh -c 'php artisan products:thumbs && php artisan categories:thumbs && php artisan media:thumbs' \
+  >> storage/logs/media-thumbs.log 2>&1 < /dev/null &
+
 echo "==> Post-deploy complete"

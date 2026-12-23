@@ -36,7 +36,7 @@ class OptimizeMediaCommand extends Command
 
     protected $signature = 'media:optimize
                             {--dir=* : Public-disk directories to scan (default: catalog + marketing folders)}
-                            {--max=1280 : Longest edge in pixels for originals}
+                            {--max=2000 : Longest edge in pixels for originals}
                             {--quality=80 : JPEG/WebP quality (PNG stays lossless)}
                             {--min-kb=200 : Files at or below this size (and within --max) are left alone}
                             {--dry-run : Report savings without touching files}
@@ -119,6 +119,7 @@ class OptimizeMediaCommand extends Command
         if ($this->option('thumbs') && ! $dryRun) {
             $this->call('products:thumbs');
             $this->call('categories:thumbs');
+            $this->call('media:thumbs');
         }
 
         return self::SUCCESS;

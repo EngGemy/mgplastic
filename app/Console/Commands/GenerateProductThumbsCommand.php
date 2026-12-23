@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Product;
 use App\Services\ImageThumbnailService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Storage;
 
 class GenerateProductThumbsCommand extends Command
 {
@@ -33,7 +34,8 @@ class GenerateProductThumbsCommand extends Command
                         continue;
                     }
 
-                    if (! $force && filled($product->image_thumb)) {
+                    if (! $force && filled($product->image_thumb)
+                        && Storage::disk('public')->exists($product->image_thumb)) {
                         $skipped++;
 
                         continue;

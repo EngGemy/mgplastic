@@ -30,7 +30,7 @@ class ImageOptimizer
      */
     public function optimize(
         string $relativePath,
-        int $maxEdge = 1280,
+        int $maxEdge = 2000,
         int $quality = 80,
         int $minBytes = 200_000,
         bool $dryRun = false,

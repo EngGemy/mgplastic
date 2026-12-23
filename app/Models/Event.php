@@ -3,8 +3,8 @@
 namespace App\Models;
 
 use App\Models\Concerns\HasMediaThumbnails;
-use Illuminate\Database\Eloquent\Model;
 use Astrotomic\Translatable\Translatable;
+use Illuminate\Database\Eloquent\Model;
 
 class Event extends Model
 {
@@ -75,4 +75,3 @@ class Event extends Model
         return $this->belongsTo(City::class);
     }
 }
-

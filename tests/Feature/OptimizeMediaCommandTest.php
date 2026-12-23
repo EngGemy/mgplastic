@@ -26,7 +26,7 @@ class OptimizeMediaCommandTest extends TestCase
         $path = Storage::disk('public')->path('products/main/big.jpg');
         [$width, $height, $type] = getimagesize($path);
 
-        $this->assertSame(1280, max($width, $height));
+        $this->assertSame(2000, max($width, $height));
         $this->assertSame(IMAGETYPE_JPEG, $type);
         $this->assertLessThan($before, filesize($path));
     }
@@ -39,7 +39,7 @@ class OptimizeMediaCommandTest extends TestCase
 
         $path = Storage::disk('public')->path('categories/cat.png');
         [$width, , $type] = getimagesize($path);
-        $this->assertSame(1280, $width);
+        $this->assertSame(2000, $width);
         $this->assertSame(IMAGETYPE_PNG, $type);
 
         $img = imagecreatefrompng($path);
