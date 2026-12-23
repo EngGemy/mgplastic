@@ -4,6 +4,7 @@ namespace App\Models;
 
 use App\Support\PublicStorageUrl;
 use Astrotomic\Translatable\Translatable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -18,10 +19,30 @@ class ProductCategory extends Model
 
     public $translatedAttributes = ['name', 'description'];
 
-    protected $fillable = ['image', 'image_thumb', 'parent_id', 'slug'];
+    protected $fillable = ['image', 'image_thumb', 'parent_id', 'slug', 'is_visible'];
+
+    protected function casts(): array
+    {
+        return [
+            'is_visible' => 'boolean',
+        ];
+    }
 
     protected static function booted(): void
     {
+        static::saved(function (ProductCategory $category): void {
+            if (! $category->wasChanged('is_visible') && ! $category->wasRecentlyCreated) {
+                return;
+            }
+
+            try {
+                app(\App\Services\HomeMobileLayoutService::class)->bumpVersion();
+                app(\App\Services\ProductTypeService::class)->forgetHomeCountsCache();
+            } catch (\Throwable) {
+                // Home cache invalidation is best-effort during installs/tests.
+            }
+        });
+
         static::saving(function (ProductCategory $category): void {
             if ($category->isDirty('parent_id')) {
                 $parentId = $category->parent_id !== null ? (int) $category->parent_id : null;
@@ -291,6 +312,33 @@ class ProductCategory extends Model
     public function children(): HasMany
     {
         return $this->hasMany(self::class, 'parent_id');
+    }
+
+    public function scopeVisibleForApp(Builder $query): Builder
+    {
+        return $query
+            ->where('is_visible', true)
+            ->where(function (Builder $inner) {
+                $inner->whereNull('parent_id')
+                    ->orWhereHas('parent', fn (Builder $parent) => $parent->where('is_visible', true));
+            });
+    }
+
+    public function isVisibleForApp(): bool
+    {
+        if (! (bool) ($this->is_visible ?? true)) {
+            return false;
+        }
+
+        if (! $this->parent_id) {
+            return true;
+        }
+
+        $parent = $this->relationLoaded('parent')
+            ? $this->parent
+            : $this->parent()->first();
+
+        return $parent ? $parent->isVisibleForApp() : true;
     }
 
     public function tags(): HasMany

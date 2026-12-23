@@ -65,7 +65,7 @@ class ProductController extends Controller
             || in_array(strtolower((string) $request->query('view', '')), ['grouped', 'tags', 'tree', 'accessories'], true)
             || in_array(strtolower((string) $request->query('product_family', $request->query('type', ''))), ['accessory', 'accessories', 'ملحقات'], true);
 
-        $query = Product::query()->with($this->productRelations());
+        $query = Product::query()->visibleInApp()->with($this->productRelations());
         $this->applyProductFilters($query, $request);
 
         // Accessories / grouped: return full tag tree (sorted), not a random page order.
@@ -139,6 +139,7 @@ class ProductController extends Controller
         // children mode
         if ($request->filled('parent_id')) {
             $parent = ProductCategory::query()
+                ->visibleForApp()
                 ->with(['translations', 'tags'])
                 ->withCount('products')
                 ->find((int) $request->query('parent_id'));
@@ -149,6 +150,7 @@ class ProductController extends Controller
             }
 
             $children = $parent->children()
+                ->visibleForApp()
                 ->with(['translations', 'tags'])
                 ->withCount('products')
                 ->when(! $includeEmpty, fn ($q) => $q->has('products'))
@@ -176,6 +178,7 @@ class ProductController extends Controller
 
         // tree mode
         $parents = ProductCategory::query()
+            ->visibleForApp()
             ->whereNull('parent_id')
             ->with(['translations', 'tags'])
             ->withCount('products')
@@ -185,7 +188,8 @@ class ProductController extends Controller
 
         $parents->load([
             'children' => function ($q) use ($includeEmpty) {
-                $q->with(['translations', 'tags'])
+                $q->visibleForApp()
+                    ->with(['translations', 'tags'])
                     ->withCount('products')
                     ->when(! $includeEmpty, fn ($qq) => $qq->has('products'))
                     ->orderBy('id');
@@ -210,8 +214,8 @@ class ProductController extends Controller
         $lang = $this->language($request);
         app()->setLocale($lang);
 
-        $category = ProductCategory::find($categoryId);
-        if (! $category) {
+        $category = ProductCategory::query()->with('parent')->find($categoryId);
+        if (! $category || ! $category->isVisibleForApp()) {
             return response()->json(['status' => false, 'message' => 'Category not found'], 404)
                 ->header('Content-Language', $lang);
         }
@@ -219,15 +223,17 @@ class ProductController extends Controller
         $sizeOrder = ProductSizeSorter::normalizeOrder($request->query('size_order', $request->query('sort')));
         $withChildren = filter_var($request->query('with_children', 'false'), FILTER_VALIDATE_BOOLEAN);
 
-        $query = Product::query()->with($this->productRelations());
+        $query = Product::query()->visibleInApp()->with($this->productRelations());
 
         if ($withChildren) {
             $ids = ProductCategory::query()
-                ->where('id', $categoryId)
-                ->orWhere('parent_id', $categoryId)
+                ->visibleForApp()
+                ->where(function ($q) use ($categoryId) {
+                    $q->where('id', $categoryId)->orWhere('parent_id', $categoryId);
+                })
                 ->pluck('id')
                 ->all();
-            $query->whereIn('product_category_id', $ids);
+            $query->whereIn('product_category_id', $ids === [] ? [0] : $ids);
         } else {
             $query->where('product_category_id', $categoryId);
         }
@@ -422,20 +428,25 @@ class ProductController extends Controller
                 $withChildren = filter_var($request->query('with_children', 'false'), FILTER_VALIDATE_BOOLEAN);
                 if ($withChildren) {
                     $ids = ProductCategory::query()
-                        ->where('id', $categoryId)
-                        ->orWhere('parent_id', $categoryId)
+                        ->visibleForApp()
+                        ->where(function ($q) use ($categoryId) {
+                            $q->where('id', $categoryId)->orWhere('parent_id', $categoryId);
+                        })
                         ->pluck('id');
-                    $query->whereIn('product_category_id', $ids);
+                    $query->whereIn('product_category_id', $ids->isEmpty() ? [0] : $ids);
                 } else {
-                    $query->where('product_category_id', $categoryId);
+                    $visible = ProductCategory::query()->visibleForApp()->whereKey($categoryId)->exists();
+                    $query->where('product_category_id', $visible ? $categoryId : 0);
                 }
             } elseif ($request->filled('parent_id')) {
                 $parentId = (int) $request->query('parent_id');
                 $ids = ProductCategory::query()
-                    ->where('id', $parentId)
-                    ->orWhere('parent_id', $parentId)
+                    ->visibleForApp()
+                    ->where(function ($q) use ($parentId) {
+                        $q->where('id', $parentId)->orWhere('parent_id', $parentId);
+                    })
                     ->pluck('id');
-                $query->whereIn('product_category_id', $ids);
+                $query->whereIn('product_category_id', $ids->isEmpty() ? [0] : $ids);
             }
         }
 
@@ -488,6 +499,7 @@ class ProductController extends Controller
     private function filteredCategoryTree(bool $includeEmpty, Request $request)
     {
         $matched = ProductCategory::query()
+            ->visibleForApp()
             ->with(['translations', 'tags'])
             ->withCount('products')
             ->when(! $includeEmpty, fn ($q) => $q->has('products'))
@@ -501,6 +513,7 @@ class ProductController extends Controller
             ->values();
 
         $parents = ProductCategory::query()
+            ->visibleForApp()
             ->whereIn('id', $parentIds)
             ->whereNull('parent_id')
             ->with(['translations', 'tags'])
@@ -966,6 +979,10 @@ class ProductController extends Controller
             'variants',
             'tags',
         ])->findOrFail($id);
+
+        if ($product->category && ! $product->category->isVisibleForApp()) {
+            abort(404);
+        }
 
         // --- Locale (الموبايل يرسل Accept-Language للميــدلوير/أب لاحقاً؛ هنا نستخدم القيمة الحالية) ---
         $locale = app()->getLocale();

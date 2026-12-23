@@ -17,6 +17,7 @@ class ProductCategoryFactory extends Factory
     {
         return [
             'slug' => Str::slug(fake()->unique()->words(2, true)),
+            'is_visible' => true,
         ];
     }
 

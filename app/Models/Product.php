@@ -218,6 +218,14 @@ class Product extends Model
 
     // --- Scopes ---
 
+    public function scopeVisibleInApp(Builder $query): Builder
+    {
+        return $query->where(function (Builder $inner) {
+            $inner->whereNull('product_category_id')
+                ->orWhereHas('category', fn (Builder $category) => $category->visibleForApp());
+        });
+    }
+
     /**
      * Safe product search across translations + real columns.
      * Avoids Filament/API errors from querying a non-existent products.name column.
