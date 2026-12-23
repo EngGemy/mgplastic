@@ -197,6 +197,31 @@ class ProductCatalogController extends Controller
         ];
     }
 
+    /** ?compact=1 — only data.items / pagination / units / groups (without products inside). */
+    protected function wantsCompact(Request $request): bool
+    {
+        return $request->boolean('compact');
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    protected function compactPayload(array $payload): array
+    {
+        $groups = [];
+        foreach (array_values($payload['groups'] ?? []) as $order => $group) {
+            unset($group['items']);
+            $group['order'] = $order;
+            $groups[] = $group;
+        }
+
+        $payload['groups'] = $groups;
+        unset($payload['size_groups'], $payload['categories']);
+
+        return $payload;
+    }
+
     protected function wantsGroupedBrowse(Request $request, ?string $family): bool
     {
         if ($request->boolean('grouped')) {

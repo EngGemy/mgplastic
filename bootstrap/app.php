@@ -29,6 +29,9 @@ return Application::configure(basePath: dirname(__DIR__))
                 // and would otherwise sort ahead of an "append" middleware).
                 \App\Http\Middleware\EnsureApiUserIsValid::class,
             ],
+            append: [
+                \App\Http\Middleware\AddImageThumbUrls::class,
+            ],
         );
         $middleware->alias([
             'role.api' => \App\Http\Middleware\EnsureApiRole::class,

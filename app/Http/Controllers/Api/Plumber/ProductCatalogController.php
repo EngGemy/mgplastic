@@ -79,11 +79,21 @@ class ProductCatalogController extends TraderProductCatalogController
             $payload['filters'] = $filters;
         }
 
+        $message = $shopId
+            ? 'كتالوج MG للمحل — تاجات مرتّبة حسب الرقم'
+            : 'كتالوج منتجات MG — تاجات مرتّبة حسب الرقم';
+
+        if ($this->wantsCompact($request)) {
+            return response()->json([
+                'status' => true,
+                'message' => $message,
+                'data' => $this->compactPayload($payload),
+            ])->header('Content-Language', $lang);
+        }
+
         return response()->json([
             'status' => true,
-            'message' => $shopId
-                ? 'كتالوج MG للمحل — تاجات مرتّبة حسب الرقم'
-                : 'كتالوج منتجات MG — تاجات مرتّبة حسب الرقم',
+            'message' => $message,
             'data' => $payload,
             'items' => $payload['items'] ?? [],
             'groups' => $groups,

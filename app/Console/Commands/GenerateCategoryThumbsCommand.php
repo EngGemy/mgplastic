@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\ProductCategory;
 use App\Services\ImageThumbnailService;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\Storage;
 
 class GenerateCategoryThumbsCommand extends Command
 {
@@ -28,7 +29,8 @@ class GenerateCategoryThumbsCommand extends Command
             ->orderBy('id')
             ->chunkById(50, function ($cats) use ($thumbs, $force, $width, &$done, &$skipped, &$failed) {
                 foreach ($cats as $cat) {
-                    if (! $force && filled($cat->image_thumb)) {
+                    if (! $force && filled($cat->image_thumb)
+                        && Storage::disk('public')->exists($cat->image_thumb)) {
                         $skipped++;
 
                         continue;
