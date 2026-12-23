@@ -34,6 +34,11 @@ class WarehouseReturnsHeaderWidget extends Widget
             'storeLogo' => $user?->storeBrandImageUrl(),
             'logo' => asset('images/logo-light.png'),
             'needsActionUrl' => WarehouseReturnResource::getUrl('index', ['activeTab' => 'needs_action']),
+            'deskKicker' => 'مكتب مرتجعات مخزن الدعوة',
+            'deskTitle' => 'المرتجعات الواردة',
+            'deskSub' => 'راجع البنود ثم وافق أو ارفض. الموافقة تُعيد الكمية وتُرسل إشعار واتساب بشعار MG.',
+            'needsActionLabel' => 'تحتاج موافقتك',
+            'networkPendingLabel' => 'معلّقة في الشبكة',
         ];
     }
 }

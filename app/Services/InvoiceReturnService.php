@@ -8,6 +8,7 @@ use App\Models\InvoiceDistributionItem;
 use App\Models\InvoiceReturn;
 use App\Models\InvoiceReturnItem;
 use App\Models\User;
+use App\Support\InvoiceReturnRouting;
 use App\Support\InvoiceReturnStatus;
 use Illuminate\Support\Facades\DB;
 
@@ -71,12 +72,15 @@ class InvoiceReturnService
                 $totalQty += $row['quantity'];
             }
 
+            $recipient = InvoiceReturnRouting::recipientForSeller($distribution->fromUser)
+                ?? $distribution->fromUser;
+
             $return = InvoiceReturn::create([
                 'return_number' => sprintf('RET-%s-%s', now()->format('YmdHis'), strtoupper(substr(uniqid(), -5))),
                 'invoice_id' => $documentInvoice->id,
                 'distribution_id' => $distribution->id,
                 'from_user_id' => $distribution->to_user_id,
-                'to_user_id' => $distribution->from_user_id,
+                'to_user_id' => $recipient?->id ?? $distribution->from_user_id,
                 'tier' => $distribution->tier,
                 'status' => InvoiceReturnStatus::PENDING,
                 'total_quantity' => $totalQty,
@@ -237,6 +241,10 @@ class InvoiceReturnService
         }
 
         if ((int) $return->to_user_id === $actorId) {
+            return;
+        }
+
+        if ($actor->isCentralWarehouse() && InvoiceReturnRouting::isWarehouseSupplyReturn($return)) {
             return;
         }
 

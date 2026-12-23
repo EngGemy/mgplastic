@@ -26,7 +26,7 @@ class ViewWarehouseReturn extends ViewRecord
         }
 
         if (InvoiceReturnStatus::isPending($this->record->status)) {
-            return 'بانتظار قرار '.R::partyName($this->record->toUser).' (البائع الأصلي).';
+            return 'بانتظار قرار '.R::partyName(R::recipientUser($this->record)).' (البائع الأصلي).';
         }
 
         return null;
@@ -91,8 +91,8 @@ class ViewWarehouseReturn extends ViewRecord
                                 ->icon('heroicon-m-arrow-up-tray'),
                             Infolists\Components\TextEntry::make('to_party')
                                 ->label('إلى (المستلم / البائع الأصلي)')
-                                ->state(fn (InvoiceReturn $r) => R::partyName($r->toUser))
-                                ->helperText(fn (InvoiceReturn $r) => R::partyRoleLabel($r->toUser).($r->toUser?->phone ? ' · '.$r->toUser->phone : ''))
+                                ->state(fn (InvoiceReturn $r) => R::partyName(R::recipientUser($r)))
+                                ->helperText(fn (InvoiceReturn $r) => R::partyRoleLabel(R::recipientUser($r)).(R::recipientUser($r)?->phone ? ' · '.R::recipientUser($r)->phone : ''))
                                 ->weight('bold')
                                 ->icon('heroicon-m-arrow-down-tray'),
                         ]),
