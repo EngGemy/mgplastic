@@ -2,11 +2,19 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasMediaThumbnails;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Support\Facades\Storage;
 
 class Slider extends Model
 {
+    use HasMediaThumbnails;
+
+    public function mediaThumbnailAttributes(): array
+    {
+        return ['image'];
+    }
+
     protected $fillable = [
         'image', 'type', 'tag', 'title', 'description',
         'cta_primary_text', 'cta_primary_url',

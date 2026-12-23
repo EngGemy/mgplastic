@@ -149,6 +149,16 @@ class ImageThumbnailService
         return null;
     }
 
+    /**
+     * Resize an absolute source file into a WebP at $destPath (transparency kept, never enlarged).
+     */
+    public function writeWebpThumb(string $sourcePath, string $destPath, int $maxEdge, int $quality = 80): bool
+    {
+        $this->ensureDirectory(dirname($destPath));
+
+        return $this->writeResizedWebp($sourcePath, $destPath, $maxEdge, $quality);
+    }
+
     protected function writeResizedWebp(string $sourcePath, string $destPath, int $maxEdge, int $quality): bool
     {
         if (! function_exists('imagecreatetruecolor') || ! function_exists('imagewebp')) {
@@ -162,6 +172,9 @@ class ImageThumbnailService
 
         [$width, $height] = $info;
         $mime = $info['mime'] ?? '';
+
+        // Decoding needs ~5 bytes/pixel; camera originals (e.g. 6720×3780) exceed the default limit.
+        $this->raiseMemoryLimit($width * $height * 5 + 64 * 1024 * 1024);
 
         $src = match ($mime) {
             'image/jpeg', 'image/jpg' => @imagecreatefromjpeg($sourcePath),
@@ -265,6 +278,25 @@ class ImageThumbnailService
             };
         } catch (\Throwable) {
             return $image;
+        }
+    }
+
+    protected function raiseMemoryLimit(int $bytes): void
+    {
+        $raw = trim((string) ini_get('memory_limit'));
+        if ($raw === '' || $raw === '-1') {
+            return;
+        }
+
+        $current = match (strtolower(substr($raw, -1))) {
+            'g' => (int) $raw * 1024 ** 3,
+            'm' => (int) $raw * 1024 ** 2,
+            'k' => (int) $raw * 1024,
+            default => (int) $raw,
+        };
+
+        if ($current < $bytes) {
+            @ini_set('memory_limit', (string) min($bytes, 1024 * 1024 * 1024));
         }
     }
 

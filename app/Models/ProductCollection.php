@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasMediaThumbnails;
 use App\Support\PublicStorageUrl;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -9,6 +10,13 @@ use Illuminate\Support\Str;
 
 class ProductCollection extends Model
 {
+    use HasMediaThumbnails;
+
+    public function mediaThumbnailAttributes(): array
+    {
+        return ['cover_image'];
+    }
+
     protected $fillable = [
         'slug',
         'title',

@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasMediaThumbnails;
+use App\Services\MediaThumbnails;
 use App\Support\PublicStorageUrl;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -9,6 +11,13 @@ use Illuminate\Database\Eloquent\Relations\BelongsToMany;
 
 class ProductTag extends Model
 {
+    use HasMediaThumbnails;
+
+    public function mediaThumbnailAttributes(): array
+    {
+        return ['image'];
+    }
+
     protected static function booted(): void
     {
         static::saving(function (ProductTag $tag): void {
@@ -38,6 +47,13 @@ class ProductTag extends Model
     public function resolvedImageUrl(): ?string
     {
         return self::absoluteHttpsUrl(PublicStorageUrl::try($this->image));
+    }
+
+    /** Small accordion icon (150px WebP); the original until its thumbnail exists. */
+    public function resolvedIconUrl(): ?string
+    {
+        return self::absoluteHttpsUrl(app(MediaThumbnails::class)->url($this->image))
+            ?? $this->resolvedImageUrl();
     }
 
     /**
@@ -108,7 +124,7 @@ class ProductTag extends Model
                 ->get(['id', 'product_category_id', 'name', 'image']);
 
             foreach ($rows as $tag) {
-                $url = $tag->resolvedImageUrl();
+                $url = $tag->resolvedIconUrl();
                 if (! $url) {
                     continue;
                 }
@@ -204,7 +220,10 @@ class ProductTag extends Model
             if (! $url) {
                 continue;
             }
-            $byCatName[((int) $tag->product_category_id).':'.mb_strtolower((string) $tag->name)] = $url;
+            $byCatName[((int) $tag->product_category_id).':'.mb_strtolower((string) $tag->name)] = [
+                'image' => $url,
+                'icon' => $tag->resolvedIconUrl() ?? $url,
+            ];
         }
 
         return array_map(static function (array $g) use ($byCatName, $preferredCategoryId, $parentByCat) {
@@ -213,20 +232,21 @@ class ProductTag extends Model
             $catId = (int) ($g['category_id'] ?? $preferredCategoryId ?? 0);
             $parentId = (int) ($parentByCat[$catId] ?? 0);
 
-            $url = null;
+            $match = null;
             if ($key !== '') {
                 if ($catId > 0 && isset($byCatName[$catId.':'.$key])) {
-                    $url = $byCatName[$catId.':'.$key];
+                    $match = $byCatName[$catId.':'.$key];
                 } elseif ($parentId > 0 && isset($byCatName[$parentId.':'.$key])) {
-                    $url = $byCatName[$parentId.':'.$key];
+                    $match = $byCatName[$parentId.':'.$key];
                 } elseif ($preferredCategoryId && isset($byCatName[$preferredCategoryId.':'.$key])) {
-                    $url = $byCatName[$preferredCategoryId.':'.$key];
+                    $match = $byCatName[$preferredCategoryId.':'.$key];
                 }
             }
 
-            $g['image_url'] = $url;
-            $g['icon_url'] = $url;
-            $g['group_icon_url'] = $url;
+            $g['image_url'] = $match['image'] ?? null;
+            $g['thumb_url'] = $match !== null && $match['icon'] !== $match['image'] ? $match['icon'] : null;
+            $g['icon_url'] = $match['icon'] ?? null;
+            $g['group_icon_url'] = $match['icon'] ?? null;
 
             return $g;
         }, $groups);

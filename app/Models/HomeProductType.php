@@ -2,12 +2,20 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasMediaThumbnails;
 use App\Support\PublicStorageUrl;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 
 class HomeProductType extends Model
 {
+    use HasMediaThumbnails;
+
+    public function mediaThumbnailAttributes(): array
+    {
+        return ['image'];
+    }
+
     protected $fillable = [
         'key',
         'name',

@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasMediaThumbnails;
 use App\Models\Concerns\HasStoreProfile;
 use App\Models\Concerns\HasWallet;
 use App\Support\StorePermissions;
@@ -20,7 +21,12 @@ use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable implements FilamentUser, HasAvatar
 {
-    use HasApiTokens, HasFactory, HasStoreProfile, HasWallet, Notifiable;
+    use HasApiTokens, HasFactory, HasMediaThumbnails, HasStoreProfile, HasWallet, Notifiable;
+
+    public function mediaThumbnailAttributes(): array
+    {
+        return ['profile_photo', 'brand_logo'];
+    }
 
     public const ROLE_PLUMBER = 'plumber';
 

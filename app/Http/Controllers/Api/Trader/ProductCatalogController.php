@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductTag;
+use App\Services\MediaThumbnails;
 use App\Services\NetworkInventoryService;
 use App\Services\ProductTypeService;
 use App\Support\ProductSizeSorter;
@@ -30,6 +31,14 @@ class ProductCatalogController extends Controller
 
         $payload = $this->buildCatalogPayload($request);
         $groups = $payload['groups'] ?? [];
+
+        if ($this->wantsCompact($request)) {
+            return response()->json([
+                'status' => true,
+                'message' => 'كتالوج منتجات MG — تاجات مرتّبة حسب الرقم (1→1.5→2→…)',
+                'data' => $this->compactPayload($payload),
+            ])->header('Content-Language', $lang);
+        }
 
         // Expose groups at root AND inside data — mobile can read either path.
         return response()->json([
@@ -430,7 +439,9 @@ class ProductCatalogController extends Controller
         $sku = $product->resolveSku();
         $imageUrl = $product->display_image_url
             ?? ($image ? $this->storageUrlIfExists($image) : null);
-        $thumbUrl = $product->resolvedThumbUrl() ?? $imageUrl;
+        // Null until the thumbnail exists — the apps fall back to image_url.
+        $thumbUrl = \App\Support\PublicStorageUrl::try($product->image_thumb)
+            ?? app(MediaThumbnails::class)->url($imageUrl);
 
         $item = [
             'id' => (int) $product->id,

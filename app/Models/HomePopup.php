@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasMediaThumbnails;
 use App\Services\HomeMobileLayoutService;
 use App\Support\DeepLink;
 use App\Support\PublicStorageUrl;
@@ -13,6 +14,13 @@ use Illuminate\Support\Facades\Storage;
 
 class HomePopup extends Model
 {
+    use HasMediaThumbnails;
+
+    public function mediaThumbnailAttributes(): array
+    {
+        return ['image_path'];
+    }
+
     public const KINDS = ['announcement', 'poll'];
 
     public const SHOW_MODES = ['once', 'daily', 'always'];

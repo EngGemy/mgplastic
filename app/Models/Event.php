@@ -2,12 +2,18 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasMediaThumbnails;
 use Illuminate\Database\Eloquent\Model;
 use Astrotomic\Translatable\Translatable;
 
 class Event extends Model
 {
-    use Translatable;
+    use HasMediaThumbnails, Translatable;
+
+    public function mediaThumbnailAttributes(): array
+    {
+        return ['image'];
+    }
 
     public $translatedAttributes = ['title', 'description'];
 

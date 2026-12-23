@@ -2,11 +2,19 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\HasMediaThumbnails;
 use App\Support\PublicStorageUrl;
 use Illuminate\Database\Eloquent\Model;
 
 class PromoBanner extends Model
 {
+    use HasMediaThumbnails;
+
+    public function mediaThumbnailAttributes(): array
+    {
+        return ['image_path'];
+    }
+
     public const SECTION_BETWEEN_PLUMBERS_STORES = 'between_plumbers_stores';
 
     protected $fillable = [
