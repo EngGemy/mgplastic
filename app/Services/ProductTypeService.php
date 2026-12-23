@@ -107,6 +107,7 @@ class ProductTypeService
         }
 
         Product::query()
+            ->visibleInApp()
             ->with(['translations', 'tags'])
             ->orderBy('id')
             ->chunkById(200, function ($products) use (&$counts) {

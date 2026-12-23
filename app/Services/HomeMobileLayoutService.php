@@ -542,10 +542,11 @@ class HomeMobileLayoutService
     protected function itemsPipeSystems(?int $limit): array
     {
         $all = ProductCategory::query()
+            ->visibleForApp()
             ->with([
                 'translations',
                 'parent.translations',
-                'children' => fn ($q) => $q->with('translations')->withCount('products')->orderBy('id'),
+                'children' => fn ($q) => $q->visibleForApp()->with('translations')->withCount('products')->orderBy('id'),
             ])
             ->withCount('products')
             ->orderBy('id')
@@ -637,10 +638,11 @@ class HomeMobileLayoutService
     protected function itemsMainSectionsFromCategories(?int $limit): array
     {
         $all = ProductCategory::query()
+            ->visibleForApp()
             ->with([
                 'translations',
                 'parent.translations',
-                'children' => fn ($q) => $q->with('translations')->withCount('products')->orderBy('id'),
+                'children' => fn ($q) => $q->visibleForApp()->with('translations')->withCount('products')->orderBy('id'),
             ])
             ->withCount('products')
             ->orderBy('id')
@@ -979,7 +981,7 @@ class HomeMobileLayoutService
     /** @return list<array<string, mixed>> */
     public function mapHighlightsForApi(): array
     {
-        $categories = ProductCategory::query()->with('translations')->orderBy('id')->get();
+        $categories = ProductCategory::query()->visibleForApp()->with('translations')->orderBy('id')->get();
         $items = [];
         foreach ($this->highlightDefinitions() as $row) {
             if (! is_array($row) || empty($row['key'])) {

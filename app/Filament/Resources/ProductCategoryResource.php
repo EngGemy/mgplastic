@@ -67,8 +67,9 @@ class ProductCategoryResource extends Resource
                         ->placeholder(__('Root (no parent)'))
                         ->relationship(
                             name: 'parent',
-                            titleAttribute: 'name',
+                            titleAttribute: 'slug',
                             ignoreRecord: true,
+                            modifyQueryUsing: fn (Builder $query) => $query->with('translations'),
                         )
                         ->getOptionLabelFromRecordUsing(fn (ProductCategory $rec) => $rec->name ?? $rec->slug)
                         ->rules([
@@ -87,6 +88,13 @@ class ProductCategoryResource extends Resource
                         ->openable()
                         ->downloadable()
                         ->helperText('صورة بطاقة النظام في التطبيق. النظام الذهبي: ارفع صورة واضحة هنا — بدون ملف يُرجع API‏ image_url = null.')
+                        ->columnSpan(4),
+
+                    Forms\Components\Toggle::make('is_visible')
+                        ->label('ظاهر في التطبيق')
+                        ->helperText('أوقف التشغيل لإخفاء التصنيف مؤقتاً من التطبيق والموقع. مفيد لو التصنيف فاضي أو مش عايز يظهر دلوقتي.')
+                        ->default(true)
+                        ->inline(false)
                         ->columnSpan(4),
 
                     Forms\Components\TagsInput::make('tag_names')
@@ -171,7 +179,12 @@ class ProductCategoryResource extends Resource
                     ->counts('products')
                     ->sortable()
                     ->badge()
-                    ->color('info'),
+                    ->color(fn ($state) => ((int) $state) === 0 ? 'warning' : 'info'),
+
+                Tables\Columns\ToggleColumn::make('is_visible')
+                    ->label('ظاهر في التطبيق')
+                    ->onColor('success')
+                    ->offColor('danger'),
 
                 Tables\Columns\TextColumn::make('tags_count')
                     ->label('وسوم')
@@ -188,7 +201,11 @@ class ProductCategoryResource extends Resource
             ->filters([
                 Tables\Filters\SelectFilter::make('parent_id')
                     ->label(__('Parent'))
-                    ->relationship('parent', 'name')
+                    ->relationship(
+                        'parent',
+                        'slug',
+                        fn (Builder $query) => $query->with('translations'),
+                    )
                     ->getOptionLabelFromRecordUsing(fn (ProductCategory $rec) => $rec->name ?? $rec->slug),
 
                 Tables\Filters\TernaryFilter::make('is_root')
@@ -199,6 +216,12 @@ class ProductCategoryResource extends Resource
                         false: fn (Builder $q) => $q->whereNotNull('parent_id'),
                         blank: fn (Builder $q) => $q
                     ),
+
+                Tables\Filters\TernaryFilter::make('is_visible')
+                    ->label('ظاهر في التطبيق')
+                    ->trueLabel('ظاهر')
+                    ->falseLabel('مخفي')
+                    ->nullable(),
             ])
             ->defaultSort('updated_at', 'desc')
             ->actions([
@@ -231,7 +254,7 @@ class ProductCategoryResource extends Resource
     public static function getEloquentQuery(): Builder
     {
         return parent::getEloquentQuery()
-            ->with('parent')
+            ->with(['translations', 'parent.translations'])
             ->withCount(['products', 'tags']); // يعتمد على FK الصحيح في علاقة products() بالموديل
     }
 

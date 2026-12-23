@@ -278,7 +278,11 @@ class ProductCatalogController extends Controller
             || in_array(strtolower((string) $request->query('view')), ['systems', 'tree'], true);
 
         $categories = ProductCategory::query()
-            ->with(['translations', 'children.translations', 'children' => fn ($q) => $q->withCount('products')])
+            ->visibleForApp()
+            ->with([
+                'translations',
+                'children' => fn ($q) => $q->visibleForApp()->with('translations')->withCount('products'),
+            ])
             ->withCount('products')
             ->orderBy('id')
             ->get();
@@ -301,16 +305,19 @@ class ProductCatalogController extends Controller
     {
         // List mapper does not use variants — skip to cut ORM/hydration cost (same JSON).
         $query = Product::query()
+            ->visibleInApp()
             ->with(['translations', 'images', 'tags', 'sizes', 'category.translations', 'category.parent.translations']);
 
         if ($request->filled('category_id')) {
             $catId = (int) $request->query('category_id');
             $ids = ProductCategory::query()
-                ->whereKey($catId)
-                ->orWhere('parent_id', $catId)
+                ->visibleForApp()
+                ->where(function ($q) use ($catId) {
+                    $q->whereKey($catId)->orWhere('parent_id', $catId);
+                })
                 ->pluck('id')
                 ->all();
-            $query->whereIn('product_category_id', $ids === [] ? [$catId] : $ids);
+            $query->whereIn('product_category_id', $ids === [] ? [0] : $ids);
         }
 
         if ($request->filled('q') || $request->filled('search')) {

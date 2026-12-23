@@ -25,6 +25,7 @@ class CreateProductCategory extends CreateRecord
             'slug' => $data['slug'] ?? null,
             'image' => $data['image'] ?? null,
             'parent_id' => $parentId,
+            'is_visible' => array_key_exists('is_visible', $data) ? (bool) $data['is_visible'] : true,
         ];
     }
 

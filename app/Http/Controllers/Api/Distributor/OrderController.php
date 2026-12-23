@@ -145,7 +145,7 @@ class OrderController extends Controller
 
         $stockByProduct = $this->inventory->stockForWholesaler($warehouse)->keyBy('product_id');
 
-        $query = Product::query()->with(['translations', 'images', 'category.translations']);
+        $query = Product::query()->visibleInApp()->with(['translations', 'images', 'category.translations']);
 
         if ($request->filled('category_id')) {
             $query->where('product_category_id', (int) $request->query('category_id'));
@@ -163,6 +163,7 @@ class OrderController extends Controller
 
         $boxCount = (clone $query)->where('pieces_per_box', '>', 0)->count();
         $pieceCount = Product::query()
+            ->visibleInApp()
             ->when($request->filled('category_id'), fn ($q) => $q->where('product_category_id', (int) $request->query('category_id')))
             ->where(function ($q) {
                 $q->whereNull('pieces_per_box')->orWhere('pieces_per_box', '<=', 0);

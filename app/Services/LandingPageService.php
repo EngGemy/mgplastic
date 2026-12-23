@@ -83,7 +83,7 @@ class LandingPageService
     /** @return list<array<string, mixed>> */
     public function categoriesTree(): array
     {
-        $all = ProductCategory::with('translations')->orderBy('id')->get();
+        $all = ProductCategory::query()->visibleForApp()->with('translations')->orderBy('id')->get();
 
         return $all
             ->whereNull('parent_id')
@@ -111,7 +111,7 @@ class LandingPageService
     {
         $query = Product::query()
             ->with(['category.translations', 'category.parent.translations', 'translations', 'standard', 'color'])
-            ->whereHas('category');
+            ->whereHas('category', fn ($q) => $q->visibleForApp());
 
         if ($categoryId) {
             $query->whereIn('product_category_id', $this->categoryFilterIds($categoryId));
