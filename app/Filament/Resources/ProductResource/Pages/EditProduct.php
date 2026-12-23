@@ -71,9 +71,10 @@ class EditProduct extends EditRecord
             'home_image' => $this->normalizeUploadPath($data['home_image'] ?? null),
         ];
 
-        // ✅ حقول الكتالوج (لو تم تحديثها)
-        $catalogImagePath = $this->normalizeUploadPath($data['catalog_image_path'] ?? ($this->record->catalog_image_path ?? null));
-        $catalogPdfPath = $this->normalizeUploadPath($data['catalog_pdf_path'] ?? ($this->record->catalog_pdf_path ?? null));
+        // Keep the stored file only when the field was not submitted.
+        // Explicit null / [] means the admin deleted the media file.
+        $catalogImagePath = $this->resolvedUploadPath($data, 'catalog_image_path', $this->record->catalog_image_path);
+        $catalogPdfPath = $this->resolvedUploadPath($data, 'catalog_pdf_path', $this->record->catalog_pdf_path);
 
         $catalog = [
             'catalog_image_path' => $catalogImagePath,
@@ -200,10 +201,22 @@ class EditProduct extends EditRecord
             ->send();
     }
 
+    private function resolvedUploadPath(array $data, string $key, mixed $fallback): ?string
+    {
+        if (! array_key_exists($key, $data)) {
+            return $this->normalizeUploadPath($fallback);
+        }
+
+        return $this->normalizeUploadPath($data[$key]);
+    }
+
     private function normalizeUploadPath($value): ?string
     {
         if (is_array($value)) {
-            $value = $value['path'] ?? $value['url'] ?? null;
+            if ($value === []) {
+                return null;
+            }
+            $value = $value['path'] ?? $value['url'] ?? (array_is_list($value) ? ($value[0] ?? null) : null);
         }
         if (! is_string($value)) {
             return null;

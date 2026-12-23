@@ -276,7 +276,9 @@ trait HasProductWizardForm
                     ->maxSize(4096)
                     ->imagePreviewHeight('180')
                     ->openable()
-                    ->downloadable(),
+                    ->downloadable()
+                    ->deletable()
+                    ->nullable(),
 
                 Forms\Components\FileUpload::make('catalog_pdf_path')
                     ->label('ملف PDF')
@@ -286,16 +288,19 @@ trait HasProductWizardForm
                     ->acceptedFileTypes(['application/pdf'])
                     ->openable()
                     ->downloadable()
+                    ->deletable()
+                    ->nullable()
                     ->helperText('ورقة بيانات أو كتالوج المنتج'),
             ]),
 
             Forms\Components\Repeater::make('images')
                 ->relationship()
                 ->label('معرض الصور')
-                ->helperText('اسحب لإعادة الترتيب — تظهر في صفحة المنتج')
+                ->helperText('احذف العنصر من أيقونة السلة ثم احفظ. اسحب لإعادة الترتيب — تظهر في صفحة المنتج')
                 ->orderable('sort')
                 ->reorderableWithButtons()
                 ->collapsible()
+                ->deletable()
                 ->defaultItems(0)
                 ->grid(2)
                 ->schema([
@@ -309,6 +314,7 @@ trait HasProductWizardForm
                         ->imageResizeTargetWidth('1600')
                         ->imageResizeTargetHeight('1600')
                         ->maxSize(4096)
+                        ->deletable()
                         ->required(),
                     Forms\Components\TextInput::make('sort')
                         ->label('الترتيب')

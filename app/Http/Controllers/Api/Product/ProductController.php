@@ -606,17 +606,8 @@ class ProductController extends Controller
         // ----- اكتشاف Accessories موحّد من الموديل -----
         $isAccessory = method_exists($product, 'isAccessories') ? $product->isAccessories() : false;
 
-        // ----- Gallery -----
-        $images = $product->images->sortBy('sort')->values()->map(function ($img) use ($toStorageUrl) {
-            $path = $img->image ?? $img->path;
-
-            return [
-                'id' => (int) $img->id,
-                'path' => $path,
-                'url' => $toStorageUrl($path),
-                'sort' => (int) ($img->sort ?? 0),
-            ];
-        });
+        // ----- Gallery: main product image first, then extra media -----
+        $images = $product->galleryApiItems();
 
         // ----- Main image (URL كامل) -----
         $mainImageUrl = $toStorageUrl($product->main_image);
@@ -786,25 +777,17 @@ class ProductController extends Controller
                 return str_contains($cname, 'ملحق') || str_contains($cname, 'accessor');
             })();
 
-        // --- Gallery
-        $images = $product->images->sortBy('sort')->values()->map(function ($img) use ($toStorageUrl) {
-            $path = $img->image ?? $img->path;
-
-            return [
-                'id' => (int) $img->id,
-                'path' => $path,
-                'url' => $toStorageUrl($path),
-                'sort' => (int) ($img->sort ?? 0),
-            ];
-        });
+        // --- Gallery: main product image first, then extra media
+        $images = $product->galleryApiItems();
 
         // --- Main image
         $mainImageUrl = $toStorageUrl($product->main_image ?: $product->main_image_url);
 
-        // --- Catalog (Image + PDF)
+        // --- Catalog (Image + PDF). Empty catalog image falls back to the main photo.
+        $catalogImagePath = $product->catalog_image_path ?: $product->main_image;
         $catalogImage = [
-            'path' => $product->catalog_image_path ?? null,
-            'url' => $toStorageUrl($product->catalog_image_path ?? null),
+            'path' => $catalogImagePath,
+            'url' => $toStorageUrl($catalogImagePath),
             'mime' => $product->catalog_image_mime ?? null,
             'size' => $product->catalog_image_size ?? null,
         ];
@@ -1075,25 +1058,17 @@ class ProductController extends Controller
                 return str_contains($cname, 'ملحق') || str_contains($cname, 'accessor');
             })();
 
-        // --- Gallery
-        $images = $product->images->sortBy('sort')->values()->map(function ($img) use ($toStorageUrl) {
-            $path = $img->image ?? $img->path;
-
-            return [
-                'id' => (int) $img->id,
-                'path' => $path,
-                'url' => $toStorageUrl($path),
-                'sort' => (int) ($img->sort ?? 0),
-            ];
-        });
+        // --- Gallery: main product image first, then extra media
+        $images = $product->galleryApiItems();
 
         // --- Main image
         $mainImageUrl = $toStorageUrl($product->main_image ?: $product->main_image_url);
 
-        // --- Catalog (Image + PDF)
+        // --- Catalog (Image + PDF). Empty catalog image falls back to the main photo.
+        $catalogImagePath = $product->catalog_image_path ?: $product->main_image;
         $catalogImage = [
-            'path' => $product->catalog_image_path ?? null,
-            'url' => $toStorageUrl($product->catalog_image_path ?? null),
+            'path' => $catalogImagePath,
+            'url' => $toStorageUrl($catalogImagePath),
             'mime' => $product->catalog_image_mime ?? null,
             'size' => $product->catalog_image_size ?? null,
         ];

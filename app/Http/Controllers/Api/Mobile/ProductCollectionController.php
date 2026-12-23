@@ -63,8 +63,8 @@ class ProductCollectionController extends Controller
         if ($includeProducts) {
             $row['products'] = $c->products->map(function (Product $product) {
                 $piecesPerBox = (int) ($product->pieces_per_box ?? 0);
-                $image = $product->catalog_image_path
-                    ?? $product->main_image
+                $image = $product->main_image
+                    ?? $product->catalog_image_path
                     ?? $product->images->sortBy('sort')->first()?->image;
 
                 return [
