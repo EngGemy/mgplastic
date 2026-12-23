@@ -73,26 +73,8 @@ class ProductResource extends JsonResource
         $thumbUrl = $this->resource->resolvedThumbUrl() ?? $mainImageUrl;
         $sku = $this->resource->resolveSku();
 
-        // ---- Gallery (if loaded)
-        $images = [];
-        if ($this->relationLoaded('images')) {
-            $images = $this->images
-                ->sortBy('sort')
-                ->values()
-                ->map(function ($img) {
-                    $path = $img->image ?? $img->path;
-                    $url = Str::startsWith($path, ['http', 'https'])
-                        ? $path
-                        : Storage::disk('public')->url($path);
-
-                    return [
-                        'id' => (int) $img->id,
-                        'path' => $path,
-                        'url' => $url,
-                        'sort' => (int) ($img->sort ?? 0),
-                    ];
-                })->all();
-        }
+        // ---- Gallery: real media rows, with the main product image first.
+        $images = $this->resource->galleryApiItems();
 
         // ---- Model "variants" relation (keep if you use it)
         $variants = [];

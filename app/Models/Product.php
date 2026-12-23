@@ -429,7 +429,7 @@ class Product extends Model
 
     public function getDisplayImageUrlAttribute(): ?string
     {
-        foreach ([$this->catalog_image_path, $this->main_image] as $raw) {
+        foreach ([$this->main_image, $this->catalog_image_path] as $raw) {
             $url = $this->resolveExistingPublicUrl($raw);
             if ($url) {
                 return $url;
@@ -439,10 +439,55 @@ class Product extends Model
         return null;
     }
 
+    /**
+     * Gallery payload for APIs. The main product image is always first so
+     * media consumers see the same photo as the product card.
+     *
+     * @return list<array{id: int|null, path: string|null, url: string|null, sort: int}>
+     */
+    public function galleryApiItems(): array
+    {
+        $items = [];
+        $images = $this->relationLoaded('images')
+            ? $this->images
+            : $this->images()->orderBy('sort')->get();
+
+        foreach ($images->sortBy('sort')->values() as $img) {
+            $path = $this->normalizePathStringOrArray($img->image ?? $img->path ?? null);
+            if (! $path) {
+                continue;
+            }
+
+            $items[] = [
+                'id' => (int) $img->id,
+                'path' => $path,
+                'url' => $this->resolveExistingPublicUrl($path) ?? PublicStorageUrl::try($path),
+                'sort' => (int) ($img->sort ?? 0),
+            ];
+        }
+
+        $mainPath = $this->normalizePathStringOrArray($this->main_image);
+        if ($mainPath) {
+            $already = collect($items)->contains(
+                fn (array $row) => ($row['path'] ?? null) === $mainPath
+            );
+            if (! $already) {
+                array_unshift($items, [
+                    'id' => null,
+                    'path' => $mainPath,
+                    'url' => $this->resolveExistingPublicUrl($mainPath) ?? PublicStorageUrl::try($mainPath),
+                    'sort' => 0,
+                ]);
+            }
+        }
+
+        return array_values($items);
+    }
+
     /** Relative path of the preferred product image on the public disk. */
     public function primaryImagePath(): ?string
     {
-        foreach ([$this->catalog_image_path, $this->main_image] as $raw) {
+        foreach ([$this->main_image, $this->catalog_image_path] as $raw) {
             $path = $this->normalizePathStringOrArray($raw);
             if (! $path || Str::startsWith($path, ['http://', 'https://', '//'])) {
                 continue;

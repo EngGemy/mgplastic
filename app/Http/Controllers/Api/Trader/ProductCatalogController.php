@@ -445,8 +445,8 @@ class ProductCatalogController extends Controller
     protected function mapCatalogProduct(Product $product, ?int $availableQuantity = null): array
     {
         $gallery = $product->images->sortBy('sort')->first()?->image;
-        $image = $product->catalog_image_path
-            ?? $product->main_image
+        $image = $product->main_image
+            ?? $product->catalog_image_path
             ?? $gallery
             ?? null;
         $points = (float) ($product->points_per_unit ?? 0);
