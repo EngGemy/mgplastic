@@ -64,9 +64,11 @@ echo "==> Bringing application up"
 php artisan up
 trap - EXIT
 
-# Idempotent (existing thumbnails are skipped); runs in the background so deploy stays fast.
-echo "==> Backfilling image thumbnails in background (storage/logs/media-thumbs.log)"
-nohup sh -c 'php artisan products:thumbs && php artisan categories:thumbs && php artisan media:thumbs' \
-  >> storage/logs/media-thumbs.log 2>&1 < /dev/null &
+# Recompress oversized originals in place, then backfill thumbnails (--thumbs runs
+# products/categories/media thumbs). Manifest-based → later deploys only touch new uploads.
+# Originals of replaced files are kept under storage/app/media-backup/<timestamp>.
+echo "==> Optimizing images + thumbnails in background (storage/logs/media-optimize.log)"
+nohup sh -c 'php -d memory_limit=1024M artisan media:optimize --backup --thumbs' \
+  >> storage/logs/media-optimize.log 2>&1 < /dev/null &
 
 echo "==> Post-deploy complete"
