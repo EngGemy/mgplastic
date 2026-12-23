@@ -92,7 +92,8 @@ trait HandlesInvoiceReturnApi
     {
         if ((int) $return->from_user_id !== (int) $user->id
             && (int) $return->to_user_id !== (int) $user->id
-            && ! in_array($user->role, ['super_admin', 'admin'], true)) {
+            && ! in_array($user->role, ['super_admin', 'admin'], true)
+            && ! ($user->isCentralWarehouse() && \App\Support\InvoiceReturnRouting::isWarehouseSupplyReturn($return))) {
             return $this->error('غير مصرّح', 403);
         }
 

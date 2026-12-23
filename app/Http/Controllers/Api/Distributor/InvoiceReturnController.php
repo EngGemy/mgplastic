@@ -36,13 +36,27 @@ class InvoiceReturnController extends Controller
 
         $returns = InvoiceReturn::query()
             ->whereIn('tier', [1, 2])
-            ->when($scope === 'incoming' || $scope === 'needs_action', fn ($q) => $q
-                ->where('to_user_id', $user->id)
-                ->when($scope === 'needs_action', fn ($qq) => $qq->where('status', 'pending')))
+            ->when($scope === 'incoming' || $scope === 'needs_action', function ($q) use ($user, $scope) {
+                if ($user->isCentralWarehouse()) {
+                    \App\Support\InvoiceReturnRouting::constrainWarehouseInbox($q, (int) $user->id);
+                } else {
+                    $q->where('to_user_id', $user->id);
+                }
+
+                if ($scope === 'needs_action') {
+                    $q->where('status', 'pending');
+                }
+            })
             ->when($scope === 'outgoing' || $scope === 'placed', fn ($q) => $q->where('from_user_id', $user->id))
             ->when(! in_array($scope, ['incoming', 'needs_action', 'outgoing', 'placed'], true), fn ($q) => $q
                 ->where(function ($qq) use ($user) {
                     $qq->where('from_user_id', $user->id)->orWhere('to_user_id', $user->id);
+                    if ($user->isCentralWarehouse()) {
+                        $qq->orWhere(function ($legacy) {
+                            $legacy->where('tier', 1)
+                                ->whereHas('toUser', fn ($u) => $u->whereIn('role', ['super_admin', 'admin']));
+                        });
+                    }
                 }))
             ->when($status !== '', fn ($q) => $q->where('status', $status === 'approved' ? 'approved' : $status))
             ->with(['items.product.translations', 'fromUser:id,name,brand_name', 'toUser:id,name,brand_name'])
@@ -110,6 +124,7 @@ class InvoiceReturnController extends Controller
                     }
                     $row['bucket'] = 'sales';
                     $row['bucket_label'] = 'مبيعات — قطاعي';
+
                     // جملة لا يطلب مرتجع على مبيعاته؛ ينتظر طلب القطاعي
                     return $row;
                 })
@@ -305,7 +320,8 @@ class InvoiceReturnController extends Controller
         $user = $request->user();
         if ((int) $return->from_user_id !== (int) $user->id
             && (int) $return->to_user_id !== (int) $user->id
-            && ! in_array($user->role, ['super_admin', 'admin'], true)) {
+            && ! in_array($user->role, ['super_admin', 'admin'], true)
+            && ! ($user->isCentralWarehouse() && \App\Support\InvoiceReturnRouting::isWarehouseSupplyReturn($return))) {
             return $this->error('غير مصرّح', 403);
         }
 

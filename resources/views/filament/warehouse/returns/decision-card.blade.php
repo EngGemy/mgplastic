@@ -35,8 +35,8 @@
         <div class="wr-arrow">←</div>
         <div class="wr-party">
             <div class="wr-k">إلى (المستلم)</div>
-            <div class="wr-v">{{ R::partyName($record->toUser) }}</div>
-            <div class="wr-role">{{ R::partyRoleLabel($record->toUser) }}</div>
+            <div class="wr-v">{{ R::partyName(R::recipientUser($record)) }}</div>
+            <div class="wr-role">{{ R::partyRoleLabel(R::recipientUser($record)) }}</div>
         </div>
     </div>
 
