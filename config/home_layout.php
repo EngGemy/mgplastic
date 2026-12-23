@@ -18,7 +18,7 @@ return [
         'reputation' => ['label' => 'سمعتي', 'source' => 'api'],
         'points_summary' => ['label' => 'ملخص النقاط', 'source' => 'app'],
         'pipe_systems' => ['label' => 'أنظمة المواسير', 'source' => 'api'],
-        'main_sections' => ['label' => 'الأقسام الرئيسية', 'source' => 'api'],
+        'main_sections' => ['label' => 'كل التصنيفات', 'source' => 'api'],
         'new_products' => ['label' => 'جديد منتجات MG', 'source' => 'api'],
         'collections' => ['label' => 'مجموعات المنتجات', 'source' => 'api'],
         'featured_wholesalers' => ['label' => 'أهم الموزعين', 'source' => 'api'],
@@ -62,7 +62,7 @@ return [
         'low_stock' => 'نقص المخزون',
         'shop_quick_links' => 'لوحة التحكم',
         'pipe_systems' => 'أنظمة المواسير',
-        'main_sections' => 'الأقسام الرئيسية',
+        'main_sections' => 'كل التصنيفات',
         'new_products' => 'جديد منتجات MG',
         'collections' => 'مجموعات المنتجات',
         'featured_wholesalers' => 'أهم الموزعين',
@@ -81,8 +81,8 @@ return [
         'promo_banners' => 8,
         'testimonials' => 12,
         'collections' => 8,
-        'pipe_systems' => 10,
-        'main_sections' => 12,
+        'pipe_systems' => 12,
+        'main_sections' => 24,
     ],
 
     'default_see_all' => [

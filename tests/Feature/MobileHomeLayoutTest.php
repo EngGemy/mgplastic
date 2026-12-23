@@ -236,9 +236,17 @@ class MobileHomeLayoutTest extends TestCase
 
         $main = collect($plumber['sections'])->firstWhere('type', 'main_sections');
         $this->assertNotNull($main);
+        $this->assertSame('كل التصنيفات', $main['title']);
+        $mainIds = collect($main['items'])->pluck('id')->all();
+        $this->assertContains($pipes->id, $mainIds);
+        $this->assertContains($en->id, $mainIds);
+        $this->assertContains($astm->id, $mainIds);
+        $this->assertContains($acc->id, $mainIds);
         foreach ($main['items'] as $item) {
             $this->assertStringStartsWith('mgplastic://category/', $item['link']);
             $this->assertStringNotContainsString('product_type', $item['link']);
+            $this->assertArrayHasKey('color', $item);
+            $this->assertArrayHasKey('children', $item);
         }
 
         $pipesSection = collect($plumber['sections'])->firstWhere('type', 'pipe_systems');
@@ -257,6 +265,76 @@ class MobileHomeLayoutTest extends TestCase
         $this->assertNotNull($traderMain);
         $this->assertNotEmpty($traderMain['items']);
         $this->assertStringContainsString('product_type', $traderMain['items'][0]['link']);
+    }
+
+    public function test_plumber_main_sections_include_all_categories_and_colors(): void
+    {
+        app(HomeMobileLayoutService::class)->ensureSeeded();
+
+        HomeLayoutSection::query()->where('type', 'main_sections')->update([
+            'title' => 'البحث عن المنتجات حسب الصوره',
+            'limit' => 24,
+        ]);
+
+        $pipes = \App\Models\ProductCategory::query()->create(['slug' => 'pipes', 'parent_id' => null]);
+        $pipes->translateOrNew('ar')->name = 'قسم الأنابيب';
+        $pipes->save();
+
+        $en = \App\Models\ProductCategory::query()->create(['slug' => 'european-en', 'parent_id' => $pipes->id]);
+        $en->translateOrNew('ar')->name = 'النظام الأوروبي';
+        $en->save();
+
+        $orange = \App\Models\ProductCategory::query()->create(['slug' => 'orange-pipes', 'parent_id' => $pipes->id]);
+        $orange->translateOrNew('ar')->name = 'مواسير البرتقالي';
+        $orange->save();
+
+        $gray = \App\Models\ProductCategory::query()->create(['slug' => 'gray-pipes', 'parent_id' => $pipes->id]);
+        $gray->translateOrNew('ar')->name = 'مواسير الرمادي';
+        $gray->save();
+
+        $gold = \App\Models\ProductCategory::query()->create(['slug' => 'gold-pipes', 'parent_id' => $pipes->id]);
+        $gold->translateOrNew('ar')->name = 'مواسير الذهبي';
+        $gold->save();
+
+        $acc = \App\Models\ProductCategory::query()->create(['slug' => 'accessories', 'parent_id' => null]);
+        $acc->translateOrNew('ar')->name = 'قسم الملحقات';
+        $acc->save();
+
+        $accEn = \App\Models\ProductCategory::query()->create(['slug' => 'accessories-en', 'parent_id' => $acc->id]);
+        $accEn->translateOrNew('ar')->name = 'النظام الأوروبي';
+        $accEn->save();
+
+        app(HomeMobileLayoutService::class)->forgetCache();
+
+        $payload = $this->getJson('/api/v1/mobile/home/layout?role=plumber')->json('data');
+        $main = collect($payload['sections'])->firstWhere('type', 'main_sections');
+
+        $this->assertNotNull($main);
+        $this->assertSame('كل التصنيفات', $main['title']);
+
+        $ids = collect($main['items'])->pluck('id')->all();
+        foreach ([$pipes->id, $en->id, $orange->id, $gray->id, $gold->id, $acc->id, $accEn->id] as $id) {
+            $this->assertContains($id, $ids);
+        }
+
+        $orangeItem = collect($main['items'])->firstWhere('id', $orange->id);
+        $this->assertSame('#F97316', $orangeItem['color'] ?? null);
+        $this->assertSame($pipes->id, $orangeItem['parent_id'] ?? null);
+        $this->assertSame('قسم الأنابيب', $orangeItem['subtitle'] ?? null);
+
+        $pipesRoot = collect($main['items'])->firstWhere('id', $pipes->id);
+        $childIds = collect($pipesRoot['children'] ?? [])->pluck('id')->all();
+        $this->assertContains($orange->id, $childIds);
+        $this->assertContains($gray->id, $childIds);
+        $this->assertContains($gold->id, $childIds);
+
+        $pipesSection = collect($payload['sections'])->firstWhere('type', 'pipe_systems');
+        $pipeIds = collect($pipesSection['items'] ?? [])->pluck('id')->all();
+        $this->assertContains($en->id, $pipeIds);
+        $this->assertContains($orange->id, $pipeIds);
+        $this->assertContains($gray->id, $pipeIds);
+        $this->assertContains($gold->id, $pipeIds);
+        $this->assertNotContains($accEn->id, $pipeIds);
     }
 
     public function test_plumber_home_stores_lists_retail_traders_only(): void

@@ -347,6 +347,9 @@ class HomeMobileLayoutService
         if ($type === 'main_sections' && ($title === null || $title === '')) {
             $title = $settings->main_sections_title;
         }
+        if ($type === 'main_sections' && $this->isMislabelledMainSectionsTitle($title)) {
+            $title = 'كل التصنيفات';
+        }
         if ($type === 'new_products' && ($title === null || $title === '')) {
             $title = $settings->new_products_title;
         }
@@ -541,23 +544,22 @@ class HomeMobileLayoutService
         $all = ProductCategory::query()
             ->with([
                 'translations',
-                'children.translations',
-                'children' => fn ($q) => $q->withCount('products'),
+                'parent.translations',
+                'children' => fn ($q) => $q->with('translations')->withCount('products')->orderBy('id'),
             ])
             ->withCount('products')
             ->orderBy('id')
             ->get();
 
-        // Prefer EN / ASTM system cards (often children under a pipes parent).
+        // Pipe children: EN / ASTM plus color systems (orange, gray, gold, wells).
+        // Accessories EN/ASTM cards stay out so names are not duplicated.
         $systems = $all
-            ->filter(fn (ProductCategory $c) => $c->systemBadge() !== null)
+            ->filter(fn (ProductCategory $c) => $c->parent_id !== null && ! $c->isAccessoriesFamily())
             ->values();
 
         if ($systems->isEmpty()) {
             $systems = $all
-                ->whereNull('parent_id')
-                ->flatMap(fn (ProductCategory $c) => $c->children)
-                ->filter(fn (ProductCategory $c) => $c->systemBadge() !== null)
+                ->filter(fn (ProductCategory $c) => $c->systemBadge() !== null && ! $c->isAccessoriesFamily())
                 ->values();
         }
 
@@ -583,9 +585,11 @@ class HomeMobileLayoutService
 
             return [
                 'id' => $c->id,
+                'parent_id' => $c->parent_id ? (int) $c->parent_id : null,
                 'title' => $c->normalizedDisplayName('ar'),
                 'subtitle' => $c->shortDescription('ar'),
                 'badge' => $c->systemBadge(),
+                'color' => $c->displayColor(),
                 'image_url' => $c->resolvedImageUrl(),
                 'products_count' => $count,
                 'link' => 'mgplastic://category/'.$c->id,
@@ -625,50 +629,107 @@ class HomeMobileLayoutService
 
     /**
      * Catalog-style main sections for plumber / guest (mgplastic://category/{id}).
+     * Flat list of every category, including color / system children, so the app
+     * can render «كل التصنيفات» without dropping orange / gray / gold pipes.
      *
      * @return list<array<string, mixed>>
      */
     protected function itemsMainSectionsFromCategories(?int $limit): array
     {
         $all = ProductCategory::query()
-            ->with(['translations', 'children' => fn ($q) => $q->withCount('products'), 'parent'])
+            ->with([
+                'translations',
+                'parent.translations',
+                'children' => fn ($q) => $q->with('translations')->withCount('products')->orderBy('id'),
+            ])
             ->withCount('products')
             ->orderBy('id')
             ->get();
 
-        // Roots that are not EN/ASTM pipe-system cards (those belong in pipe_systems).
-        $roots = $all
-            ->whereNull('parent_id')
-            ->reject(fn (ProductCategory $c) => $c->systemBadge() !== null)
-            ->values();
+        $roots = $all->whereNull('parent_id')->values();
+        $items = [];
 
-        // Prefer accessories / fittings family when present.
-        $preferred = $roots->filter(fn (ProductCategory $c) => $c->isAccessoriesFamily())->values();
-        $cats = $preferred->isNotEmpty() ? $preferred : $roots;
-
-        if ($limit) {
-            $cats = $cats->take($limit)->values();
+        foreach ($roots as $root) {
+            $items[] = $this->mapCategoryHomeCard($root, includeChildren: true);
+            foreach ($root->children as $child) {
+                $child->setRelation('parent', $root);
+                $items[] = $this->mapCategoryHomeCard($child, includeChildren: false);
+            }
         }
 
-        return $cats->map(function (ProductCategory $c) {
-            $count = (int) $c->products_count;
-            foreach ($c->children as $child) {
+        // Orphan children whose parent is missing from the tree.
+        $seen = collect($items)->pluck('id')->all();
+        foreach ($all as $category) {
+            if (! in_array((int) $category->id, $seen, true)) {
+                $items[] = $this->mapCategoryHomeCard($category, includeChildren: false);
+            }
+        }
+
+        if ($limit) {
+            $items = array_slice($items, 0, $limit);
+        }
+
+        return array_values($items);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    protected function mapCategoryHomeCard(ProductCategory $category, bool $includeChildren): array
+    {
+        $count = (int) $category->products_count;
+        if ($category->relationLoaded('children')) {
+            foreach ($category->children as $child) {
                 $count += (int) ($child->products_count ?? 0);
             }
+        }
 
-            $title = $c->normalizedDisplayName('ar');
-            $key = Str::slug((string) ($c->slug ?: $title), '_') ?: 'category_'.$c->id;
+        $title = $category->normalizedDisplayName('ar');
+        $parentName = $category->parent_id && $category->relationLoaded('parent') && $category->parent
+            ? $category->parent->normalizedDisplayName('ar')
+            : null;
+        $key = Str::slug((string) ($category->slug ?: $title), '_') ?: 'category_'.$category->id;
+        $isAccessories = $category->isAccessoriesFamily();
 
-            return [
-                'key' => $key,
-                'title' => $title,
-                'subtitle' => $count > 0 ? $count.' منتج' : ($c->shortDescription('ar') ?? null),
-                'icon' => $c->isAccessoriesFamily() ? 'fitting' : 'grid',
-                'image_url' => $c->resolvedImageUrl(),
-                'products_count' => $count,
-                'link' => 'mgplastic://category/'.$c->id,
-            ];
-        })->values()->all();
+        $card = [
+            'id' => (int) $category->id,
+            'parent_id' => $category->parent_id ? (int) $category->parent_id : null,
+            'key' => $key,
+            'title' => $title,
+            'subtitle' => $parentName
+                ?: ($count > 0 ? $count.' منتج' : ($category->shortDescription('ar') ?? null)),
+            'icon' => $isAccessories ? 'fitting' : 'pipe',
+            'image_url' => $category->resolvedImageUrl(),
+            'products_count' => $count,
+            'badge' => $category->systemBadge(),
+            'color' => $category->displayColor(),
+            'is_accessories' => $isAccessories,
+            'link' => 'mgplastic://category/'.$category->id,
+            'children' => [],
+        ];
+
+        if ($includeChildren && $category->relationLoaded('children')) {
+            $card['children'] = $category->children
+                ->map(function (ProductCategory $child) use ($category) {
+                    $child->setRelation('parent', $category);
+
+                    return $this->mapCategoryHomeCard($child, includeChildren: false);
+                })
+                ->values()
+                ->all();
+        }
+
+        return $card;
+    }
+
+    protected function isMislabelledMainSectionsTitle(mixed $title): bool
+    {
+        $normalized = trim(preg_replace('/\s+/u', ' ', (string) $title) ?? '');
+
+        return in_array($normalized, [
+            'البحث عن المنتجات حسب الصوره',
+            'البحث عن المنتجات حسب الصورة',
+        ], true);
     }
 
     /** @return list<array<string, mixed>> */

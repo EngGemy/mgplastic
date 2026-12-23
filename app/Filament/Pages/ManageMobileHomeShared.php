@@ -86,7 +86,7 @@ class ManageMobileHomeShared extends Page implements HasForms
                                     ->image()
                                     ->imageEditor()
                                     ->maxSize(4096),
-                                Forms\Components\TextInput::make('main_sections_title')->label('عنوان الأقسام الرئيسية')->required()->live(onBlur: true),
+                                Forms\Components\TextInput::make('main_sections_title')->label('عنوان كل التصنيفات')->required()->live(onBlur: true),
                                 Forms\Components\TextInput::make('new_products_title')->label('عنوان جديد منتجات MG')->required()->live(onBlur: true),
                                 Forms\Components\TextInput::make('stores_title')->label('عنوان المتاجر')->required()->live(onBlur: true),
                             ])
