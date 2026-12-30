@@ -5,6 +5,7 @@ namespace App\Filament\Pages;
 use App\Filament\Support\HomePageForm;
 use App\Models\WebsiteSetting;
 use App\Services\HomePageService;
+use App\Services\ImageThumbnailService;
 use App\Support\AdminPermissions;
 use App\Support\HomeContentDefaults;
 use Filament\Actions\Action;
@@ -93,9 +94,10 @@ class ManageHomePage extends Page implements HasForms
 
     public function save(): void
     {
-        $data = self::normalize($this->form->getState());
+        $data = self::optimizeImages(self::normalize($this->form->getState()));
 
         WebsiteSetting::instance()->update(['home_content' => $data]);
+        HomePageService::forget();
 
         Notification::make()->title('تم حفظ الصفحة الرئيسية')->success()->send();
     }
@@ -125,6 +127,31 @@ class ManageHomePage extends Page implements HasForms
 
         if ($data !== [] && ! array_is_list($data) && collect(array_keys($data))->every(fn ($k) => Str::isUuid((string) $k) || (is_string($k) && Str::startsWith($k, ['record-', 'item'])))) {
             $data = array_values($data);
+        }
+
+        return $data;
+    }
+
+    /**
+     * Shrink uploaded homepage photos so the public site can show them immediately.
+     *
+     * @param  array<mixed>  $data
+     * @return array<mixed>
+     */
+    public static function optimizeImages(array $data): array
+    {
+        $optimizer = app(ImageThumbnailService::class);
+
+        foreach ($data as $key => $value) {
+            if (is_array($value)) {
+                $data[$key] = self::optimizeImages($value);
+
+                continue;
+            }
+
+            if (in_array($key, ['image', 'logo'], true) && is_string($value) && $value !== '') {
+                $data[$key] = $optimizer->optimizeHomeImage($value) ?? $value;
+            }
         }
 
         return $data;

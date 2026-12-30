@@ -96,7 +96,7 @@ class Product extends Model
     protected static function booted(): void
     {
         static::saved(function (Product $product): void {
-            if ($product->show_on_home || $product->wasChanged('show_on_home')) {
+            if ($product->show_on_home || $product->wasChanged(['show_on_home', 'home_image', 'main_image', 'catalog_image_path'])) {
                 \App\Services\HomePageService::forget();
             }
         });
@@ -108,6 +108,23 @@ class Product extends Model
         });
 
         static::saved(function (Product $product): void {
+            $imageChanged = $product->wasChanged(['catalog_image_path', 'main_image', 'home_image']);
+            if (! $imageChanged) {
+                return;
+            }
+
+            if ($product->wasChanged('home_image') && filled($product->home_image)) {
+                try {
+                    $optimized = app(\App\Services\ImageThumbnailService::class)
+                        ->optimizeHomeImage((string) $product->home_image);
+                    if (filled($optimized) && $optimized !== $product->home_image) {
+                        $product->forceFill(['home_image' => $optimized])->saveQuietly();
+                    }
+                } catch (\Throwable) {
+                    // Homepage cut-out stays as uploaded if conversion fails.
+                }
+            }
+
             if (! $product->wasChanged(['catalog_image_path', 'main_image'])) {
                 return;
             }

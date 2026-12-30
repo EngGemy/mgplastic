@@ -3,12 +3,18 @@
 use App\Http\Controllers\Web\LandingController;
 use App\Http\Controllers\Web\OpenAppController;
 use App\Http\Controllers\Web\PortalController;
+use App\Http\Controllers\Web\PublicStorageController;
 use App\Http\Controllers\Web\WebsiteRegistrationController;
 use App\Http\Controllers\Web\WellKnownController;
 use App\Support\AdminPanelPath;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', [LandingController::class, 'index'])->name('landing');
+
+// Fallback when public/storage does not yet contain a newly uploaded file.
+Route::get('/storage/{path}', PublicStorageController::class)
+    ->where('path', '.*')
+    ->name('storage.public');
 
 // Universal / App Links (WhatsApp captions → mobile screen)
 Route::get('/w/{code}', [\App\Http\Controllers\Web\WarrantyPublicController::class, 'show'])

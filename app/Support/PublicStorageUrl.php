@@ -5,8 +5,8 @@ namespace App\Support;
 use Illuminate\Support\Facades\Storage;
 
 /**
- * Build public storage URLs only when the file is web-reachable.
- * Missing / unlinked files → null (never a 404 URL for mobile clients).
+ * Build public storage URLs only when the file exists on the public disk.
+ * Missing files → null (never a 404 URL for mobile clients).
  */
 final class PublicStorageUrl
 {
@@ -59,8 +59,8 @@ final class PublicStorageUrl
     }
 
     /**
-     * File must exist on the public disk AND be reachable via /storage/…
-     * (covers missing `php artisan storage:link` which otherwise yields HTTP 404).
+     * File must exist on the public disk. `/storage/…` is served from that disk
+     * even when `public/storage` is a stale copy or the symlink is missing.
      */
     protected static function publicUrlIfReachable(string $relative): ?string
     {
@@ -79,14 +79,7 @@ final class PublicStorageUrl
             return self::$reachable[$relative];
         }
 
-        if (! self::diskExists($relative)) {
-            return self::$reachable[$relative] = false;
-        }
-
-        // Must be reachable via /storage/… (missing storage:link ⇒ HTTP 404 for clients).
-        $webPath = public_path('storage/'.$relative);
-
-        return self::$reachable[$relative] = is_file($webPath);
+        return self::$reachable[$relative] = self::diskExists($relative);
     }
 
     protected static function diskExists(string $relative): bool
