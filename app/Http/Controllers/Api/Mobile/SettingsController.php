@@ -37,8 +37,30 @@ class SettingsController extends Controller
                 'notification_message_ar' => $rule->notification_message_ar,
             ],
             'withdrawal_methods' => [
-                ['key' => 'bank_transfer', 'label' => 'تحويل بنكي'],
-                ['key' => 'mobile_wallet', 'label' => 'محفظة إلكترونية'],
+                [
+                    'key' => 'bank_transfer',
+                    'label' => 'تحويل بنكي',
+                    'fields' => [
+                        ['key' => 'iban', 'label' => 'رقم IBAN', 'required' => true],
+                        ['key' => 'account_number', 'label' => 'رقم الحساب', 'required' => true],
+                        ['key' => 'account_holder', 'label' => 'اسم صاحب الحساب', 'required' => false],
+                        ['key' => 'bank_name', 'label' => 'اسم المصرف', 'required' => false],
+                    ],
+                ],
+                [
+                    'key' => 'mobile_wallet',
+                    'label' => 'محفظة إلكترونية',
+                    'fields' => [
+                        ['key' => 'phone', 'label' => 'رقم الهاتف', 'required' => true],
+                    ],
+                ],
+                [
+                    'key' => 'cash',
+                    'label' => 'سحب كاش',
+                    'fields' => [
+                        ['key' => 'name', 'label' => 'اسم المستلم', 'required' => false],
+                    ],
+                ],
             ],
             'labels' => [
                 'stores' => SystemLabel::get('stores', 'المتاجر'),

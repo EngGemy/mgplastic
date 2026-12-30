@@ -9,19 +9,30 @@ use Illuminate\Support\Facades\Schema;
 class WithdrawalRequest extends Model
 {
     protected $fillable = [
-        'plumber_id','wallet_account_id','amount_cents','status','method','details',
-        'rejection_reason','reviewed_by','approved_at','paid_at',
-        'receipt_number','transfer_number',
+        'plumber_id', 'wallet_account_id', 'amount_cents', 'status', 'method', 'details',
+        'rejection_reason', 'reviewed_by', 'approved_at', 'paid_at',
+        'receipt_number', 'transfer_number',
     ];
 
     protected $casts = [
-        'details'=>'array','rejection_reason'=>'array',
-        'approved_at'=>'datetime','paid_at'=>'datetime'
+        'details' => 'array', 'rejection_reason' => 'array',
+        'approved_at' => 'datetime', 'paid_at' => 'datetime',
     ];
 
-    public function wallet(){ return $this->belongsTo(WalletAccount::class,'wallet_account_id'); }
-    public function plumber(){ return $this->belongsTo(User::class,'plumber_id'); }
-    public function reviewer(){ return $this->belongsTo(User::class,'reviewed_by'); }
+    public function wallet()
+    {
+        return $this->belongsTo(WalletAccount::class, 'wallet_account_id');
+    }
+
+    public function plumber()
+    {
+        return $this->belongsTo(User::class, 'plumber_id');
+    }
+
+    public function reviewer()
+    {
+        return $this->belongsTo(User::class, 'reviewed_by');
+    }
 
     public function scopePending(Builder $query): Builder
     {
@@ -78,6 +89,7 @@ class WithdrawalRequest extends Model
         return match ($this->method) {
             'bank_transfer' => 'تحويل بنكي',
             'mobile_wallet' => 'محفظة إلكترونية',
+            'cash' => 'سحب كاش',
             default => (string) $this->method,
         };
     }
@@ -85,6 +97,14 @@ class WithdrawalRequest extends Model
     public function payoutDetailsSummary(): string
     {
         $details = (array) ($this->details ?? []);
+
+        if ($this->method === 'cash') {
+            $holder = data_get($details, 'name')
+                ?? data_get($details, 'account_holder')
+                ?? data_get($details, 'holder_name');
+
+            return $holder ? 'كاش · '.$holder : 'كاش';
+        }
 
         if ($this->method === 'bank_transfer') {
             $parts = [];
@@ -108,9 +128,11 @@ class WithdrawalRequest extends Model
                 } else {
                     $parts[] = 'IBAN: '.$iban;
                 }
-            } elseif ($account = data_get($details, 'account_number')) {
+            }
+
+            if ($account = data_get($details, 'account_number')) {
                 $account = preg_replace('/\D+/', '', (string) $account);
-                $parts[] = 'حساب •••• '.substr($account, -4);
+                $parts[] = 'حساب •••• '.substr($account !== '' ? $account : (string) data_get($details, 'account_number'), -4);
             }
 
             return $parts !== [] ? implode(' · ', $parts) : '—';

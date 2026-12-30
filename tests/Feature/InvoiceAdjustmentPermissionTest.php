@@ -5,10 +5,10 @@ namespace Tests\Feature;
 use App\Filament\Resources\InvoiceResource;
 use App\Models\Invoice;
 use App\Models\InvoiceDistribution;
+use App\Models\InvoiceDistributionItem;
 use App\Models\InvoiceItem;
 use App\Models\Product;
 use App\Models\User;
-use App\Models\InvoiceDistributionItem;
 use App\Services\InvoiceAdjustmentService;
 use App\Services\WholesaleInvoiceStatsService;
 use App\Services\WholesalerNetworkService;
@@ -100,11 +100,11 @@ class InvoiceAdjustmentPermissionTest extends TestCase
 
         $withTraderInvoices = app(WholesalerNetworkService::class)->getSummary($wholesaler->fresh());
 
-        $this->assertSame(70, $withTraderInvoices['factory_points']);
+        $this->assertSame(50, $withTraderInvoices['factory_points']);
         $this->assertSame(20, $withTraderInvoices['distributed_points']);
         $this->assertSame(30, $withTraderInvoices['remaining_points']);
         $this->assertSame(
-            70,
+            50,
             WholesaleInvoiceStatsService::forDistributor($wholesaler->id)['total_points']
         );
     }

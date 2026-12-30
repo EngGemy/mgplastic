@@ -4,10 +4,13 @@ namespace App\Services;
 
 use App\Models\ConversionRule;
 use App\Models\InvoiceDistribution;
+use App\Models\InvoiceReturnItem;
 use App\Models\Product;
 use App\Models\User;
 use App\Models\WalletAccount;
 use App\Models\WalletTransaction;
+use App\Models\WithdrawalRequest;
+use App\Support\InvoiceReturnStatus;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 
@@ -77,7 +80,22 @@ class PointsConversionService
                 throw new \DomainException("الحد الأقصى للتحويل هو {$maxPoints} نقطة");
             }
 
-            $lots = $this->availableLots($plumber, $wallet);
+            $lots = $this->availableLots($plumber, $wallet, reservePendingReturns: true);
+            $convertible = (int) $lots->sum('points_remaining');
+
+            if ($points > $convertible) {
+                $pendingHeld = $this->pendingReturnPoints($plumber);
+                if ($pendingHeld > 0) {
+                    throw new \DomainException(
+                        "لا يمكن تحويل نقاط مرتجع قيد المراجعة — المحجوز {$pendingHeld} نقطة والمتاح للتحويل {$convertible} نقطة"
+                    );
+                }
+
+                throw new \DomainException(
+                    "رصيدك غير كافٍ. المتاح للتحويل {$convertible} نقطة وطلبت تحويل {$points}"
+                );
+            }
+
             $allocation = $this->allocatePoints($lots, $points, $rule);
 
             $grossCents = (int) collect($allocation)->sum('amount_cents');
@@ -135,7 +153,7 @@ class PointsConversionService
     {
         $wallet = $plumber->wallet($currency);
 
-        return $this->availableLots($plumber, $wallet)->map(function (array $lot) {
+        return $this->availableLots($plumber, $wallet, reservePendingReturns: true)->map(function (array $lot) {
             return [
                 'product_id' => $lot['product_id'],
                 'product_name' => $lot['product_name'],
@@ -167,6 +185,116 @@ class PointsConversionService
     }
 
     /**
+     * If a pending plumber return needs points that were converted after the request,
+     * reverse unpaid conversions so approval can claw the points back.
+     */
+    public function restorePointsForPendingReturn(User $plumber, int $pointsNeeded, string $currency = 'LYD'): void
+    {
+        if ($pointsNeeded <= 0) {
+            return;
+        }
+
+        DB::transaction(function () use ($plumber, $pointsNeeded, $currency) {
+            $wallet = WalletAccount::query()
+                ->where('owner_id', $plumber->id)
+                ->where('currency', $currency)
+                ->lockForUpdate()
+                ->first();
+
+            if (! $wallet) {
+                throw new \DomainException('لا توجد محفظة لهذا الحساب');
+            }
+
+            if ((int) $wallet->balance_points >= $pointsNeeded) {
+                return;
+            }
+
+            $pendingWithdrawal = WithdrawalRequest::query()
+                ->where('plumber_id', $plumber->id)
+                ->where('status', 'pending')
+                ->exists();
+
+            if ($pendingWithdrawal) {
+                throw new \DomainException(
+                    'لا يمكن قبول المرتجع وفي طلب سحب معلّق — ارفض السحب أولاً أو انتظر صرفه'
+                );
+            }
+
+            $conversions = $wallet->transactions()
+                ->where('type', 'conversion')
+                ->orderByDesc('id')
+                ->lockForUpdate()
+                ->get();
+
+            foreach ($conversions as $tx) {
+                if ((int) $wallet->fresh()->balance_points >= $pointsNeeded) {
+                    break;
+                }
+
+                if (data_get($tx->meta, 'reversed_for_return')) {
+                    continue;
+                }
+
+                $points = abs((int) $tx->points_delta);
+                $cents = (int) $tx->amount_cents;
+
+                if ($points <= 0) {
+                    continue;
+                }
+
+                $wallet->refresh();
+
+                if ($cents > 0 && (int) $wallet->balance_cents < $cents) {
+                    continue;
+                }
+
+                $wallet->increment('balance_points', $points);
+                if ($cents > 0) {
+                    $wallet->decrement('balance_cents', $cents);
+                }
+
+                $meta = (array) ($tx->meta ?? []);
+                $meta['reversed_for_return'] = true;
+                $meta['reversed_at'] = now()->toIso8601String();
+                $tx->forceFill(['meta' => $meta])->save();
+
+                $wallet->transactions()->create([
+                    'type' => 'adjustment',
+                    'amount_cents' => -$cents,
+                    'points_delta' => $points,
+                    'description' => 'إرجاع تحويل نقاط لقبول مرتجع معلّق',
+                    'meta' => [
+                        'reason' => 'conversion_reversed_for_return',
+                        'conversion_transaction_id' => $tx->id,
+                    ],
+                    'related_type' => WalletTransaction::class,
+                    'related_id' => $tx->id,
+                    'created_by' => $plumber->id,
+                ]);
+            }
+
+            $wallet->refresh();
+
+            if ((int) $wallet->balance_points < $pointsNeeded) {
+                throw new \DomainException(
+                    "لا يمكن قبول المرتجع بعد صرف النقاط — المطلوب {$pointsNeeded} نقطة ورصيد السباك الحالي {$wallet->balance_points} نقطة فقط"
+                );
+            }
+        });
+    }
+
+    public function pendingReturnPoints(User $plumber): int
+    {
+        return (int) InvoiceReturnItem::query()
+            ->whereHas('invoiceReturn', function ($q) use ($plumber) {
+                $q->where('from_user_id', $plumber->id)
+                    ->where('tier', 3)
+                    ->where('status', InvoiceReturnStatus::PENDING);
+            })
+            ->sum('points_value');
+    }
+
+    /**
      * @return Collection<int, array{
      *   key:string,
      *   product_id:?int,
@@ -178,10 +306,11 @@ class PointsConversionService
      *   awarded_at:?string
      * }>
      */
-    protected function availableLots(User $plumber, WalletAccount $wallet): Collection
+    protected function availableLots(User $plumber, WalletAccount $wallet, bool $reservePendingReturns = false): Collection
     {
         $rule = ConversionRule::globalSettings();
         $globalLydPerPoint = $this->globalLydPerPoint($rule);
+        $pendingByItem = $reservePendingReturns ? $this->pendingReturnPointsByItem($plumber) : [];
 
         $awarded = InvoiceDistribution::query()
             ->where('to_user_id', $plumber->id)
@@ -205,6 +334,9 @@ class PointsConversionService
 
                 // Scale original points by remaining quantity after returns
                 $points = (int) floor(((int) $item->points_value) * ($qty / (int) $item->quantity));
+                if ($reservePendingReturns) {
+                    $points = max(0, $points - (int) ($pendingByItem[$item->id] ?? 0));
+                }
                 if ($points <= 0) {
                     continue;
                 }
@@ -240,6 +372,10 @@ class PointsConversionService
             ->orderBy('id')
             ->get(['meta', 'points_delta'])
             ->each(function (WalletTransaction $tx) use (&$consumedByKey, &$consumedUnkeyed) {
+                if (data_get($tx->meta, 'reversed_for_return')) {
+                    return;
+                }
+
                 $lotsMeta = data_get($tx->meta, 'lots_consumed', []);
                 if (is_array($lotsMeta) && $lotsMeta !== []) {
                     foreach ($lotsMeta as $row) {
@@ -301,7 +437,8 @@ class PointsConversionService
             $explained = (int) $lots->sum('points_remaining');
         }
 
-        $residual = max(0, $walletPoints - $explained);
+        $pendingHeld = $reservePendingReturns ? $this->pendingReturnPoints($plumber) : 0;
+        $residual = max(0, $walletPoints - $explained - $pendingHeld);
 
         if ($residual > 0) {
             $lots->push([
@@ -320,6 +457,21 @@ class PointsConversionService
         }
 
         return $lots->filter(fn (array $lot) => $lot['points_remaining'] > 0)->values();
+    }
+
+    /** @return array<int, int> */
+    protected function pendingReturnPointsByItem(User $plumber): array
+    {
+        return InvoiceReturnItem::query()
+            ->whereHas('invoiceReturn', function ($q) use ($plumber) {
+                $q->where('from_user_id', $plumber->id)
+                    ->where('tier', 3)
+                    ->where('status', InvoiceReturnStatus::PENDING);
+            })
+            ->get(['distribution_item_id', 'points_value'])
+            ->groupBy('distribution_item_id')
+            ->map(fn ($rows) => (int) $rows->sum('points_value'))
+            ->all();
     }
 
     /**
