@@ -8,9 +8,11 @@ use App\Models\Product;
 use App\Models\User;
 use App\Services\DistributionService;
 use App\Services\InvoiceReturnService;
+use App\Services\PointsConversionService;
 use App\Services\WholesalerNetworkService;
 use App\Support\InvoiceReturnStatus;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Laravel\Sanctum\Sanctum;
 use Tests\TestCase;
 
 class InvoiceReturnPointsSettlementTest extends TestCase
@@ -38,6 +40,37 @@ class InvoiceReturnPointsSettlementTest extends TestCase
         $this->assertSame(0, (int) $chain['plumber']->wallet()->fresh()->balance_points);
         $this->assertSame(40, (int) $chain['retail']->wallet()->fresh()->balance_points);
         $this->assertSame(4, (int) $chain['tier3']->items()->first()->fresh()->returned_quantity);
+
+        $lots = app(PointsConversionService::class)->previewLots($chain['plumber']->fresh());
+        $this->assertSame(0, (int) collect($lots)->sum('points_remaining'));
+
+        Sanctum::actingAs($chain['plumber']->fresh());
+
+        $this->getJson('/api/v1/mobile/plumber/wallet')
+            ->assertOk()
+            ->assertJsonPath('data.balance_points', 0)
+            ->assertJsonPath('data.points_summary.current', 0)
+            ->assertJsonPath('data.points_summary.held', 0);
+
+        $this->getJson('/api/v1/mobile/plumber/dashboard')
+            ->assertOk()
+            ->assertJsonPath('data.wallet.balance_points', 0)
+            ->assertJsonPath('data.wallet.received_points', 0);
+
+        $this->getJson('/api/v1/mobile/plumber/wallet/conversion-rules')
+            ->assertOk()
+            ->assertJsonPath('data.estimated_full_balance.points', 0);
+
+        $this->getJson('/api/v1/plumber/invoices/'.$chain['tier3']->id.'/detail')
+            ->assertOk()
+            ->assertJsonPath('data.points_earned', 0)
+            ->assertJsonPath('data.balance_points', 0)
+            ->assertJsonPath('data.distribution.total_points', 0)
+            ->assertJsonPath('data.distribution.returned_points', 40);
+
+        $this->getJson('/api/v1/mobile/me')
+            ->assertOk()
+            ->assertJsonPath('data.balance_points', 0);
     }
 
     public function test_approving_upper_hops_bubbles_clawed_points_to_wholesale_then_warehouse(): void

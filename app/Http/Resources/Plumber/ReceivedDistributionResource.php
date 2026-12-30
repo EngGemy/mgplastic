@@ -16,6 +16,13 @@ class ReceivedDistributionResource extends JsonResource
         $hintBuilder = app(PointsRateHintBuilder::class);
         $hideRates = PointsVisibility::hidePerUnit($request->user());
 
+        $itemsLoaded = $this->relationLoaded('items');
+        $netPoints = $itemsLoaded ? (int) $this->items->sum(fn ($item) => $item->netPoints()) : 0;
+        $awardedPoints = $itemsLoaded ? (int) $this->items->sum('points_value') : 0;
+        $returnedQty = $itemsLoaded ? (int) $this->items->sum(fn ($item) => (int) ($item->returned_quantity ?? 0)) : 0;
+        $soldQty = $itemsLoaded ? (int) $this->items->sum('quantity') : 0;
+        $fullyReturned = $soldQty > 0 && $returnedQty >= $soldQty;
+
         $items = $this->whenLoaded('items', function () use ($hintBuilder, $hideRates) {
             return $this->items->map(function ($item) use ($hintBuilder, $hideRates) {
                 $product = $item->invoiceItem?->product;
@@ -26,7 +33,10 @@ class ReceivedDistributionResource extends JsonResource
                 return [
                     'id' => $item->id,
                     'quantity' => (int) $item->quantity,
-                    'points_value' => (int) $item->points_value,
+                    'returned_quantity' => (int) ($item->returned_quantity ?? 0),
+                    'net_quantity' => $item->netQuantity(),
+                    'awarded_points' => (int) $item->points_value,
+                    'points_value' => $item->netPoints(),
                     'product' => $product ? [
                         'id' => $product->id,
                         'name' => localized_name($product, 'name', 'منتج'),
@@ -47,15 +57,21 @@ class ReceivedDistributionResource extends JsonResource
             'invoice_id' => $this->invoice_id,
             'tier' => (int) $this->tier,
             'status' => $this->status,
-            'status_label' => match ($this->status) {
-                'confirmed' => 'مؤكد — جارٍ معالجة النقاط',
-                'points_awarded' => 'تم إضافة النقاط للمحفظة',
-                default => $this->status,
-            },
+            'status_label' => $fullyReturned
+                ? 'تم إرجاع النقاط من المحفظة'
+                : match ($this->status) {
+                    'confirmed' => 'مؤكد — جارٍ معالجة النقاط',
+                    'points_awarded' => 'تم إضافة النقاط للمحفظة',
+                    default => $this->status,
+                },
             'confirmed_at' => $this->confirmed_at,
             'points_awarded_at' => $this->points_awarded_at,
-            'total_points' => $this->whenLoaded('items', fn () => (int) $this->items->sum('points_value')),
-            'total_quantity' => $this->whenLoaded('items', fn () => (int) $this->items->sum('quantity')),
+            'total_points' => $netPoints,
+            'awarded_points' => $awardedPoints,
+            'returned_points' => max(0, (int) $awardedPoints - (int) $netPoints),
+            'total_quantity' => $soldQty,
+            'returned_quantity' => $returnedQty,
+            'net_quantity' => max(0, $soldQty - $returnedQty),
 
             // التاجر القطاعي (من وزّع للسباك)
             'trader_id' => $this->from_user_id,
