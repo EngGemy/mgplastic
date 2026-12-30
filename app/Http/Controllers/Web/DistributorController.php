@@ -13,11 +13,19 @@ class DistributorController extends Controller
     public function index()
     {
         try {
-            return view('website.distributors', $this->home->viewData())->render();
+            return $this->page($this->home->viewData());
         } catch (\Throwable $e) {
             report($e);
         }
 
-        return view('website.distributors', $this->home->useDefaultsOnly()->viewData())->render();
+        return $this->page($this->home->useDefaultsOnly()->viewData());
+    }
+
+    /** @param  array<string, mixed>  $data */
+    protected function page(array $data)
+    {
+        return response()
+            ->view('website.distributors', $data)
+            ->withHeaders(\App\Support\PublicPageCache::htmlHeaders());
     }
 }

@@ -96,24 +96,10 @@ class Product extends Model
     protected static function booted(): void
     {
         static::saved(function (Product $product): void {
-            if ($product->show_on_home || $product->wasChanged(['show_on_home', 'home_image', 'main_image', 'catalog_image_path'])) {
-                \App\Services\HomePageService::forget();
-            }
-        });
+            $imageChanged = $product->wasChanged(['catalog_image_path', 'main_image', 'home_image'])
+                || $product->wasRecentlyCreated;
 
-        static::deleted(function (Product $product): void {
-            if ($product->show_on_home) {
-                \App\Services\HomePageService::forget();
-            }
-        });
-
-        static::saved(function (Product $product): void {
-            $imageChanged = $product->wasChanged(['catalog_image_path', 'main_image', 'home_image']);
-            if (! $imageChanged) {
-                return;
-            }
-
-            if ($product->wasChanged('home_image') && filled($product->home_image)) {
+            if (filled($product->home_image) && ($product->wasChanged('home_image') || $product->wasRecentlyCreated)) {
                 try {
                     $optimized = app(\App\Services\ImageThumbnailService::class)
                         ->optimizeHomeImage((string) $product->home_image);
@@ -125,25 +111,32 @@ class Product extends Model
                 }
             }
 
-            if (! $product->wasChanged(['catalog_image_path', 'main_image'])) {
-                return;
-            }
+            if ($imageChanged && ($product->wasChanged(['catalog_image_path', 'main_image']) || $product->wasRecentlyCreated)) {
+                $source = $product->primaryImagePath();
+                if ($source !== null) {
+                    app(\App\Services\ImageOptimizer::class)->optimizeQuietly($source);
 
-            $source = $product->primaryImagePath();
-            if ($source === null) {
-                return;
-            }
-
-            app(\App\Services\ImageOptimizer::class)->optimizeQuietly($source);
-
-            try {
-                $thumb = app(\App\Services\ImageThumbnailService::class)
-                    ->makeProductThumb($source, 320);
-                if ($thumb && $thumb !== $product->image_thumb) {
-                    $product->forceFill(['image_thumb' => $thumb])->saveQuietly();
+                    try {
+                        $thumb = app(\App\Services\ImageThumbnailService::class)
+                            ->makeProductThumb($source, 320);
+                        if ($thumb && $thumb !== $product->image_thumb) {
+                            $product->forceFill(['image_thumb' => $thumb])->saveQuietly();
+                        }
+                    } catch (\Throwable) {
+                        // Thumbnail generation is best-effort; full image still serves.
+                    }
                 }
-            } catch (\Throwable) {
-                // Thumbnail generation is best-effort; full image still serves.
+            }
+
+            // Bust after optimize so the public page never caches a deleted PNG path.
+            if ($product->show_on_home || $product->wasChanged(['show_on_home', 'home_image', 'main_image', 'catalog_image_path']) || $imageChanged) {
+                \App\Services\HomePageService::forget();
+            }
+        });
+
+        static::deleted(function (Product $product): void {
+            if ($product->show_on_home) {
+                \App\Services\HomePageService::forget();
             }
         });
     }

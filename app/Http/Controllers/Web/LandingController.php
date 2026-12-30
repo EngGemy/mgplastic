@@ -23,18 +23,28 @@ class LandingController extends Controller
     public function index()
     {
         try {
-            return view('website.home', $this->home->viewData())->render();
+            return $this->homePage($this->home->viewData());
         } catch (\Throwable $e) {
             report($e);
         }
 
         try {
-            return view('website.home', $this->home->useDefaultsOnly()->viewData())->render();
+            return $this->homePage($this->home->useDefaultsOnly()->viewData());
         } catch (\Throwable $e) {
             report($e);
         }
 
-        return view('website.landing', $this->landing->data());
+        return response()
+            ->view('website.landing', $this->landing->data())
+            ->withHeaders(\App\Support\PublicPageCache::htmlHeaders());
+    }
+
+    /** @param  array<string, mixed>  $data */
+    protected function homePage(array $data)
+    {
+        return response()
+            ->view('website.home', $data)
+            ->withHeaders(\App\Support\PublicPageCache::htmlHeaders());
     }
 
     public function terms()
