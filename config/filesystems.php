@@ -34,6 +34,8 @@ return [
             'driver' => 'local',
             'root' => storage_path('app/private'),
             'serve' => true,
+            // Keep private files off /storage so public uploads are not intercepted.
+            'url' => rtrim((string) env('APP_URL'), '/').'/local-storage',
             'throw' => false,
             'report' => false,
         ],

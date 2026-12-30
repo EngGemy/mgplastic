@@ -150,6 +150,63 @@ class ImageThumbnailService
     }
 
     /**
+     * Convert a public-disk homepage/cutout image to a compact WebP (alpha kept).
+     * Returns the path that should be stored — original path if conversion is skipped or fails.
+     */
+    public function optimizeHomeImage(?string $relativePath, int $maxEdge = 900, int $quality = 82): ?string
+    {
+        if (! filled($relativePath) || str_starts_with((string) $relativePath, 'http')) {
+            return $relativePath;
+        }
+
+        $relativePath = ltrim(str_replace('\\', '/', (string) $relativePath), '/');
+        if (str_starts_with($relativePath, 'storage/')) {
+            $relativePath = substr($relativePath, strlen('storage/'));
+        }
+
+        $absolute = Storage::disk($this->disk)->path($relativePath);
+        if (! is_file($absolute) || ! is_readable($absolute)) {
+            return $relativePath;
+        }
+
+        $info = @getimagesize($absolute);
+        if ($info === false) {
+            return $relativePath;
+        }
+
+        $mime = (string) ($info['mime'] ?? '');
+        $width = (int) $info[0];
+        $height = (int) $info[1];
+        $bytes = (int) filesize($absolute);
+
+        if (! in_array($mime, ['image/jpeg', 'image/png', 'image/webp', 'image/gif'], true)) {
+            return $relativePath;
+        }
+
+        $alreadySmall = $mime === 'image/webp'
+            && $bytes > 0
+            && $bytes <= 200_000
+            && max($width, $height) <= $maxEdge;
+
+        if ($alreadySmall || ! function_exists('imagewebp')) {
+            return $relativePath;
+        }
+
+        $destRelative = preg_replace('/\.[^.]+$/', '', $relativePath).'.webp';
+        $destAbsolute = Storage::disk($this->disk)->path($destRelative);
+
+        if (! $this->writeResizedWebp($absolute, $destAbsolute, $maxEdge, $quality)) {
+            return $relativePath;
+        }
+
+        if ($destRelative !== $relativePath && ! \App\Support\HomeContentDefaults::hasBundledAsset($relativePath)) {
+            Storage::disk($this->disk)->delete($relativePath);
+        }
+
+        return $destRelative;
+    }
+
+    /**
      * Resize an absolute source file into a WebP at $destPath (transparency kept, never enlarged).
      */
     public function writeWebpThumb(string $sourcePath, string $destPath, int $maxEdge, int $quality = 80): bool

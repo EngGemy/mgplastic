@@ -15,6 +15,10 @@ use Illuminate\Support\Facades\Storage;
  *
  * Order: file on the public disk (bundled design images are copied there on
  * demand) → bundled copy served from `images/…` → null.
+ *
+ * Disk files are always given a URL: `/storage/…` is served from the public
+ * disk even when `public/storage` is a stale directory or the symlink is late.
+ * The URL carries `?v=mtime` so a replaced file is not held by browser cache.
  */
 final class HomeImage
 {
@@ -47,8 +51,8 @@ final class HomeImage
                 HomeContentDefaults::syncAssets();
             }
 
-            if ($disk->exists($path) && self::servable($path)) {
-                return $disk->url($path);
+            if ($disk->exists($path)) {
+                return self::versioned($disk->url($path), $disk->path($path));
             }
         } catch (\Throwable) {
             // Disk unavailable — fall through to the bundled copy.
@@ -56,20 +60,27 @@ final class HomeImage
 
         // Bundled design image shipped in public/ (public_html on split deploys).
         if (HomeContentDefaults::hasBundledAsset($path)) {
-            return asset('images/'.$path);
+            $bundled = public_path('images/'.$path);
+            $source = HomeContentDefaults::assetSource();
+            $file = is_file($bundled)
+                ? $bundled
+                : ($source !== null ? $source.'/'.substr($path, strlen(HomeContentDefaults::ASSET_DIR) + 1) : null);
+
+            return self::versioned(asset('images/'.$path), $file);
         }
 
         return null;
     }
 
-    /** Is the stored file actually reachable through the web server? */
-    private static function servable(string $path): bool
+    /** Append the file mtime so a replaced image is not stuck behind a long-lived cache. */
+    private static function versioned(string $url, ?string $absolutePath): string
     {
-        // Split deploy: app/public does not exist, the symlink lives in public_html.
-        if (! is_dir(public_path())) {
-            return true;
+        $version = ($absolutePath !== null && is_file($absolutePath)) ? (string) filemtime($absolutePath) : null;
+
+        if ($version === null || $version === '' || $version === '0') {
+            return $url;
         }
 
-        return is_file(public_path('storage/'.$path));
+        return $url.(str_contains($url, '?') ? '&' : '?').'v='.$version;
     }
 }
