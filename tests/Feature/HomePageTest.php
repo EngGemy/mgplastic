@@ -128,6 +128,56 @@ class HomePageTest extends TestCase
         $this->assertSame('مصراتة', $names->first());
     }
 
+    public function test_homepage_wall_images_replace_the_default_showroom(): void
+    {
+        WebsiteSetting::instance()->update(['home_content' => [
+            'products' => [
+                'wall' => [[
+                    'image' => HomeContentDefaults::img('p11'),
+                    'name' => 'قطعة الجدار المخصصة',
+                    'system' => 'us',
+                    'type' => 'أكواع',
+                    'pipe' => false,
+                ]],
+            ],
+        ]]);
+
+        $products = $this->config($this->get('/')->getContent())['products'];
+
+        $this->assertCount(1, $products);
+        $this->assertSame('قطعة الجدار المخصصة', $products[0]['n']);
+        $this->assertSame('us', $products[0]['s']);
+        $this->assertSame(0, $products[0]['pipe']);
+        $this->assertStringContainsString('p11.webp', $products[0]['i']);
+    }
+
+    public function test_flagged_catalog_products_still_override_the_homepage_wall(): void
+    {
+        WebsiteSetting::instance()->update(['home_content' => [
+            'products' => [
+                'wall' => [[
+                    'image' => HomeContentDefaults::img('p11'),
+                    'name' => 'من التصميم',
+                    'system' => 'eu',
+                    'type' => 'أكواع',
+                    'pipe' => false,
+                ]],
+            ],
+        ]]);
+
+        Product::factory()->create([
+            'show_on_home' => true,
+            'home_image' => HomeContentDefaults::img('p00'),
+            'system' => 'us',
+        ]);
+
+        $products = $this->config($this->get('/')->getContent())['products'];
+
+        $this->assertCount(1, $products);
+        $this->assertStringContainsString('p00.webp', $products[0]['i']);
+        $this->assertNotSame('من التصميم', $products[0]['n']);
+    }
+
     public function test_flagged_products_replace_the_default_showroom_products(): void
     {
         $product = Product::factory()->create([

@@ -200,8 +200,9 @@ final class HomePageForm
     {
         return Tab::make('المنتجات')->icon('heroicon-o-cube')->schema([
             Placeholder::make('products_note')->hiddenLabel()->content(new HtmlString(
-                'المنتجات المعروضة في الجدار تُختار من <b>المنتجات ← تبويب «الصفحة الرئيسية»</b> (عرض في الرئيسية + الترتيب + صورة مفرّغة). '
-                .'إن لم يُحدَّد أي منتج تظهر منتجات التصميم الافتراضية.'
+                'صور الخلايا السداسية تُغيَّر من <b>صور جدار المنتجات</b> هنا. '
+                .'النظام الأمريكي أخضر، الأوروبي أحمر، والماسورة خلية زرقاء. '
+                .'لو فعّلت «عرض في الصفحة الرئيسية» على منتج من الكتالوج، منتجات الكتالوج تحل محل هذه القائمة.'
             )),
             Group::make([
                 self::text('title_short', 'عنوان الشريط العلوي بالموبايل'),
@@ -217,6 +218,25 @@ final class HomePageForm
                         ]),
                     ])->statePath('systems'),
                 ]),
+                Section::make('صور جدار المنتجات')
+                    ->description('الخلايا السداسية تحت العنوان. غيّر الصورة أو الاسم أو النظام أو ترتيب الخلايا من هنا.')
+                    ->schema([
+                        Repeater::make('wall')->label('الخلايا')->schema([
+                            self::image('image', 'الصورة')->required(),
+                            self::text('name', 'الاسم')->required(),
+                            Select::make('system')->label('النظام')->options([
+                                'eu' => 'أوروبي (أحمر)',
+                                'us' => 'أمريكي (أخضر)',
+                            ])->required(),
+                            Toggle::make('pipe')->label('ماسورة (خلية زرقاء)')->inline(false),
+                            self::text('type', 'الفئة'),
+                        ])->columns(2)->reorderable()->collapsible()->minItems(1)->maxItems(40)
+                            ->itemLabel(fn (array $state): string => trim(($state['name'] ?? 'خلية').' · '.match ($state['system'] ?? '') {
+                                'us' => 'أمريكي',
+                                'eu' => 'أوروبي',
+                                default => '',
+                            })),
+                    ]),
                 Section::make('تسميات الأرقام')->schema([
                     self::text('meta_fit', 'قطعة ملحقات'),
                     self::text('meta_pipe', 'مقاس مواسير'),

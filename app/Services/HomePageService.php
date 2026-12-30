@@ -215,10 +215,21 @@ class HomePageService
     /** @return list<array{image:string,name:string,system:string,type:string,pipe:bool}> */
     public function products(): array
     {
-        $rows = [];
+        $flagged = $this->flaggedProducts();
+        if ($flagged !== []) {
+            return $flagged;
+        }
 
+        $wall = $this->wallProducts();
+
+        return $wall !== [] ? $wall : HomeContentDefaults::products();
+    }
+
+    /** @return list<array{image:string,name:string,system:string,type:string,pipe:bool}> */
+    protected function flaggedProducts(): array
+    {
         try {
-            $rows = Product::query()
+            return Product::query()
                 ->with(['translations', 'category.translations', 'standard'])
                 ->where('show_on_home', true)
                 ->orderBy('home_sort')
@@ -243,10 +254,37 @@ class HomePageService
                 ->values()
                 ->all();
         } catch (\Throwable) {
-            // Columns not migrated yet.
+            return [];
+        }
+    }
+
+    /** @return list<array{image:string,name:string,system:string,type:string,pipe:bool}> */
+    protected function wallProducts(): array
+    {
+        $rows = $this->content()['products']['wall'] ?? [];
+        if (! is_array($rows)) {
+            return [];
         }
 
-        return $rows !== [] ? $rows : HomeContentDefaults::products();
+        return collect($rows)
+            ->map(function ($row): ?array {
+                if (! is_array($row) || ! filled($row['image'] ?? null)) {
+                    return null;
+                }
+
+                $system = in_array($row['system'] ?? null, ['eu', 'us'], true) ? $row['system'] : 'eu';
+
+                return [
+                    'image' => (string) $row['image'],
+                    'name' => (string) ($row['name'] ?? 'منتج'),
+                    'system' => $system,
+                    'type' => (string) ($row['type'] ?? ''),
+                    'pipe' => (bool) ($row['pipe'] ?? false),
+                ];
+            })
+            ->filter()
+            ->values()
+            ->all();
     }
 
     protected function systemOf(Product $p): string
