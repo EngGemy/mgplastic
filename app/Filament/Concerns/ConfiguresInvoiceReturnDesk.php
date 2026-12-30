@@ -69,6 +69,13 @@ trait ConfiguresInvoiceReturnDesk
         return InvoiceReturnRouting::displayRecipient($record);
     }
 
+    protected static function approvedReturnPointsSuffix(InvoiceReturn $return): string
+    {
+        $moved = (int) data_get($return->decision_audit, 'wallet_points_moved', 0);
+
+        return $moved > 0 ? " ونُقلت {$moved} نقطة للطرف الأعلى" : '';
+    }
+
     public static function canDecide(InvoiceReturn $record): bool
     {
         $user = auth()->user();
@@ -216,7 +223,7 @@ trait ConfiguresInvoiceReturnDesk
             ->icon($approved ? 'heroicon-o-check-badge' : 'heroicon-o-x-circle')
             ->title($approved ? "تم اعتماد المرتجع {$number}" : "تم رفض المرتجع {$number}")
             ->body($approved
-                ? "أُعيدت {$fresh->total_quantity} وحدة للمخزون وأُرسل إشعار واتساب بشعار MG للطرفين."
+                ? "أُعيدت {$fresh->total_quantity} وحدة للمخزون".static::approvedReturnPointsSuffix($fresh).' وأُرسل إشعار واتساب بشعار MG للطرفين.'
                 : 'أُرسل إشعار واتساب بالرفض والسبب للطرفين.')
             ->send();
 

@@ -1,0 +1,218 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\Invoice;
+use App\Models\InvoiceItem;
+use App\Models\Product;
+use App\Models\User;
+use App\Services\DistributionService;
+use App\Services\InvoiceReturnService;
+use App\Services\WholesalerNetworkService;
+use App\Support\InvoiceReturnStatus;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+class InvoiceReturnPointsSettlementTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_approving_a_full_plumber_return_debits_plumber_and_credits_retail(): void
+    {
+        $chain = $this->seedSoldChain(qty: 4, ppu: 10);
+
+        $this->assertSame(40, (int) $chain['plumber']->wallet()->fresh()->balance_points);
+        $this->assertSame(0, (int) $chain['retail']->wallet()->fresh()->balance_points);
+
+        $service = app(InvoiceReturnService::class);
+        $return = $service->returnPlumberDistribution(
+            $chain['tier3']->fresh(['items.invoiceItem.product', 'fromUser', 'toUser']),
+            [['invoice_item_id' => $chain['item']->id, 'quantity' => 4]],
+            $chain['plumber'],
+        );
+
+        $approved = $service->approve($return, $chain['retail'], 'تم الفحص');
+
+        $this->assertSame(InvoiceReturnStatus::APPROVED, InvoiceReturnStatus::normalize($approved->status));
+        $this->assertSame(40, (int) data_get($approved->decision_audit, 'wallet_points_moved'));
+        $this->assertSame(0, (int) $chain['plumber']->wallet()->fresh()->balance_points);
+        $this->assertSame(40, (int) $chain['retail']->wallet()->fresh()->balance_points);
+        $this->assertSame(4, (int) $chain['tier3']->items()->first()->fresh()->returned_quantity);
+    }
+
+    public function test_approving_upper_hops_bubbles_clawed_points_to_wholesale_then_warehouse(): void
+    {
+        $chain = $this->seedSoldChain(qty: 4, ppu: 10);
+        $service = app(InvoiceReturnService::class);
+
+        $plumberReturn = $service->returnPlumberDistribution(
+            $chain['tier3']->fresh(['items.invoiceItem.product', 'fromUser', 'toUser']),
+            [['invoice_item_id' => $chain['item']->id, 'quantity' => 4]],
+            $chain['plumber'],
+        );
+        $service->approve($plumberReturn, $chain['retail']);
+
+        $this->assertSame(40, (int) $chain['retail']->wallet()->fresh()->balance_points);
+
+        $retailReturn = $service->returnOutgoingInvoice(
+            $chain['tier2Invoice']->fresh(['sourceDistribution.items']),
+            [['invoice_item_id' => $chain['item']->id, 'quantity' => 4]],
+            $chain['retail'],
+        );
+        $service->approve($retailReturn, $chain['wholesale']);
+
+        $this->assertSame(0, (int) $chain['retail']->wallet()->fresh()->balance_points);
+        $this->assertSame(40, (int) $chain['wholesale']->wallet()->fresh()->balance_points);
+
+        $warehouseReturn = $service->returnDistribution(
+            $chain['tier1']->fresh(['items.invoiceItem.product', 'invoice', 'fromUser', 'toUser']),
+            [['invoice_item_id' => $chain['item']->id, 'quantity' => 4]],
+            $chain['wholesale'],
+        );
+        $this->assertSame($chain['warehouse']->id, (int) $warehouseReturn->to_user_id);
+
+        $service->approve($warehouseReturn, $chain['warehouse']);
+
+        $this->assertSame(0, (int) $chain['wholesale']->wallet()->fresh()->balance_points);
+        $this->assertSame(40, (int) $chain['warehouse']->wallet()->fresh()->balance_points);
+        $this->assertSame(4, (int) $chain['tier1']->items()->first()->fresh()->returned_quantity);
+    }
+
+    public function test_unsold_wholesale_return_does_not_mint_wallet_points(): void
+    {
+        $chain = $this->seedSoldChain(qty: 4, ppu: 10, sellToPlumber: false);
+        $service = app(InvoiceReturnService::class);
+
+        $this->assertSame(0, (int) $chain['retail']->wallet()->fresh()->balance_points);
+        $this->assertSame(0, (int) $chain['wholesale']->wallet()->fresh()->balance_points);
+
+        $return = $service->returnOutgoingInvoice(
+            $chain['tier2Invoice']->fresh(['sourceDistribution.items']),
+            [['invoice_item_id' => $chain['item']->id, 'quantity' => 2]],
+            $chain['retail'],
+        );
+        $service->approve($return, $chain['wholesale']);
+
+        $this->assertSame(0, (int) $chain['retail']->wallet()->fresh()->balance_points);
+        $this->assertSame(0, (int) $chain['wholesale']->wallet()->fresh()->balance_points);
+        $this->assertSame(2, (int) $chain['tier2']->items()->first()->fresh()->returned_quantity);
+    }
+
+    public function test_wholesale_remaining_points_drop_when_warehouse_accepts_a_return(): void
+    {
+        $chain = $this->seedSoldChain(qty: 8, ppu: 10, sellToPlumber: false, toRetail: 4);
+        $network = app(WholesalerNetworkService::class);
+
+        $before = $network->getSummary($chain['wholesale']);
+        $this->assertSame(40, (int) $before['remaining_points']);
+
+        $service = app(InvoiceReturnService::class);
+        $return = $service->returnDistribution(
+            $chain['tier1']->fresh(['items.invoiceItem.product', 'invoice', 'fromUser', 'toUser']),
+            [['invoice_item_id' => $chain['item']->id, 'quantity' => 4]],
+            $chain['wholesale'],
+        );
+        $service->approve($return, $chain['warehouse']);
+
+        $after = $network->getSummary($chain['wholesale']->fresh());
+        $this->assertSame(0, (int) $after['remaining_points']);
+        $this->assertSame(0, (int) $chain['wholesale']->wallet()->fresh()->balance_points);
+    }
+
+    /**
+     * @return array{
+     *   admin:User,
+     *   warehouse:User,
+     *   wholesale:User,
+     *   retail:User,
+     *   plumber:User,
+     *   item:InvoiceItem,
+     *   tier1:\App\Models\InvoiceDistribution,
+     *   tier2:\App\Models\InvoiceDistribution,
+     *   tier3:?\App\Models\InvoiceDistribution,
+     *   tier2Invoice:Invoice
+     * }
+     */
+    protected function seedSoldChain(int $qty, int $ppu, bool $sellToPlumber = true, ?int $toRetail = null): array
+    {
+        $admin = User::factory()->create(['role' => 'super_admin', 'is_active' => true, 'is_approved' => true]);
+        $warehouse = User::factory()->create([
+            'role' => 'wholesale_distributor',
+            'is_central_warehouse' => true,
+            'is_approved' => true,
+            'is_active' => true,
+            'brand_name' => 'مخزن الدعوة',
+        ]);
+        $wholesale = User::factory()->create([
+            'role' => 'wholesale_distributor',
+            'is_approved' => true,
+            'is_active' => true,
+        ]);
+        $retail = User::factory()->create([
+            'role' => 'retail_trader',
+            'is_approved' => true,
+            'is_active' => true,
+        ]);
+        $plumber = User::factory()->create([
+            'role' => 'plumber',
+            'is_active' => true,
+            'parent_distributor_id' => $retail->id,
+        ]);
+
+        $this->actingAs($admin);
+
+        $product = Product::factory()->create(['points_per_unit' => $ppu]);
+        $invoice = Invoice::factory()->create([
+            'status' => 'approved',
+            'invoice_type' => 'wholesale_pos',
+            'invoice_flow' => 'incoming',
+            'wholesale_distributor_id' => $wholesale->id,
+        ]);
+        $item = InvoiceItem::factory()->create([
+            'invoice_id' => $invoice->id,
+            'product_id' => $product->id,
+            'quantity' => $qty,
+            'points_per_unit' => $ppu,
+            'total_points' => $qty * $ppu,
+        ]);
+
+        $distributions = app(DistributionService::class);
+
+        $tier1 = $distributions->createDistribution($invoice, $admin, $wholesale, 1, [
+            ['invoice_item_id' => $item->id, 'quantity' => $qty],
+        ]);
+        $distributions->confirmDistribution($tier1);
+
+        $retailQty = $toRetail ?? $qty;
+
+        $tier2 = $distributions->createDistribution($invoice, $wholesale, $retail, 2, [
+            ['invoice_item_id' => $item->id, 'quantity' => $retailQty],
+        ], $tier1->id);
+        $distributions->confirmDistribution($tier2);
+
+        $tier3 = null;
+        if ($sellToPlumber) {
+            $tier3 = $distributions->createDistribution($invoice, $retail, $plumber, 3, [
+                ['invoice_item_id' => $item->id, 'quantity' => $retailQty],
+            ], $tier2->id);
+            $distributions->confirmDistribution($tier3);
+        }
+
+        $tier2Invoice = Invoice::query()
+            ->where('source_distribution_id', $tier2->id)
+            ->firstOrFail();
+
+        return [
+            'admin' => $admin,
+            'warehouse' => $warehouse,
+            'wholesale' => $wholesale,
+            'retail' => $retail,
+            'plumber' => $plumber,
+            'item' => $item,
+            'tier1' => $tier1->fresh('items'),
+            'tier2' => $tier2->fresh('items'),
+            'tier3' => $tier3?->fresh('items'),
+            'tier2Invoice' => $tier2Invoice->fresh('sourceDistribution.items'),
+        ];
+    }
+}

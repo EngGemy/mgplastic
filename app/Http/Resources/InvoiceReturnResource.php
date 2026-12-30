@@ -13,6 +13,7 @@ class InvoiceReturnResource extends JsonResource
     {
         $status = InvoiceReturnStatus::normalize($this->status);
         $actionMeta = $this->availableActionsWithMeta($request);
+        $walletPoints = app(\App\Services\InvoiceReturnService::class)->walletPointsForReturn($this->resource);
 
         return [
             'id' => $this->id,
@@ -31,9 +32,9 @@ class InvoiceReturnResource extends JsonResource
             'available_actions' => $actionMeta['actions'],
             'blocked_actions' => $actionMeta['blocked'],
             'total_quantity' => (int) $this->total_quantity,
-            'total_points' => (int) $this->tier === 3 ? (int) $this->total_points : 0,
+            'total_points' => $walletPoints,
             'product_points' => (int) $this->total_points,
-            'affects_wallet_points' => (int) $this->tier === 3,
+            'affects_wallet_points' => $walletPoints > 0,
             'note' => $this->note,
             'from_user' => $this->when($this->relationLoaded('fromUser') && $this->fromUser, fn () => [
                 'id' => $this->fromUser->id,

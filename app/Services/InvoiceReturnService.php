@@ -157,23 +157,30 @@ class InvoiceReturnService
                     );
                 }
 
-                $distItem->returned_quantity = (int) $distItem->returned_quantity + (int) $item->quantity;
-                $distItem->save();
                 $confirmedPoints += (int) $item->points_value;
             }
 
-            if ((int) $lockedReturn->tier === 3 && $confirmedPoints > 0) {
-                $this->assertPointsCanBeReturned($distribution, $confirmedPoints);
-                $this->transferPoints(
-                    from: User::findOrFail($lockedReturn->from_user_id),
-                    to: User::findOrFail($lockedReturn->to_user_id),
-                    points: $confirmedPoints,
-                    return: $lockedReturn,
-                    actor: $actor,
-                );
+            // Settle wallets while the sale lots still include this qty.
+            // Then mark stock returned so inventory points follow the goods up.
+            $walletMoved = $this->settleApprovedReturnPoints($lockedReturn, $distribution, $confirmedPoints, $actor);
+
+            foreach ($lockedReturn->items as $item) {
+                $distItem = InvoiceDistributionItem::query()
+                    ->whereKey($item->distribution_item_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+
+                $distItem->returned_quantity = (int) $distItem->returned_quantity + (int) $item->quantity;
+                $distItem->save();
             }
 
-            $this->recordDecision($lockedReturn, $actor, InvoiceReturnStatus::APPROVED, $note);
+            $this->recordDecision(
+                $lockedReturn,
+                $actor,
+                InvoiceReturnStatus::APPROVED,
+                $note,
+                extraAudit: ['wallet_points_moved' => $walletMoved],
+            );
 
             if ($lockedReturn->invoice) {
                 $this->syncOutgoingInvoiceTotals($lockedReturn->invoice->fresh(['sourceDistribution.items', 'returns']));
@@ -269,7 +276,7 @@ class InvoiceReturnService
         }
     }
 
-    protected function recordDecision(InvoiceReturn $return, User $actor, string $status, ?string $note = null): void
+    protected function recordDecision(InvoiceReturn $return, User $actor, string $status, ?string $note = null, array $extraAudit = []): void
     {
         $isAdminOverride = in_array($actor->role, ['super_admin', 'admin'], true)
             && (int) $return->to_user_id !== (int) $actor->id;
@@ -285,6 +292,7 @@ class InvoiceReturnService
             'created_by' => $return->created_by ? (int) $return->created_by : null,
             'note' => $note,
             'at' => now()->toIso8601String(),
+            ...$extraAudit,
         ];
 
         $update = [
@@ -717,6 +725,94 @@ class InvoiceReturnService
                 "لا يمكن عمل مرتجع بعد صرف نقاط هذه الفاتورة — المتبقي من نقاط التوزيع {$remainingOnDist} والمطلوب {$points}"
             );
         }
+    }
+
+    /**
+     * On approve: take the return's points off the buyer and credit the seller
+     * (قطاعي / جملة / مصنع / مخزن الدعوة).
+     *
+     * Tier 3 always claws the full plumber wallet amount. Upper hops only move
+     * points the buyer actually holds (previous plumber clawbacks bubbling up)
+     * so unsold stock is not minted into wallets.
+     */
+    protected function settleApprovedReturnPoints(
+        InvoiceReturn $return,
+        InvoiceDistribution $distribution,
+        int $points,
+        User $actor,
+    ): int {
+        if ($points <= 0) {
+            return 0;
+        }
+
+        $from = User::query()->find($return->from_user_id);
+        $to = User::query()->find($return->to_user_id);
+
+        if (! $from || ! $to) {
+            throw new \DomainException('تعذّر تحديد طرفي المرتجع لتسوية النقاط');
+        }
+
+        if ((int) $return->tier === 3) {
+            $this->assertPointsCanBeReturned($distribution, $points);
+            $this->transferPoints($from, $to, $points, $return, $actor);
+
+            return $points;
+        }
+
+        $held = (int) $from->wallet()->balance_points;
+        $move = min($points, max(0, $held));
+
+        if ($move > 0) {
+            $this->transferPoints($from, $to, $move, $return, $actor);
+        }
+
+        return $move;
+    }
+
+    /**
+     * Wallet points this return will (or did) move to the upper party.
+     * Unsold stock on hops 1/2 has inventory points but no wallet mint.
+     */
+    public function walletPointsForReturn(InvoiceReturn $return): int
+    {
+        $product = (int) $return->total_points;
+        if ($product <= 0) {
+            return 0;
+        }
+
+        if (InvoiceReturnStatus::isSettled($return->status)) {
+            $moved = $return->decision_audit['wallet_points_moved'] ?? null;
+            if (is_numeric($moved)) {
+                return max(0, (int) $moved);
+            }
+
+            return (int) $return->tier === 3 ? $product : 0;
+        }
+
+        if ((int) $return->tier === 3) {
+            return $product;
+        }
+
+        $return->loadMissing('fromUser');
+        $held = (int) ($return->fromUser?->wallet()->balance_points ?? 0);
+
+        return min($product, max(0, $held));
+    }
+
+    public function walletPointsPreview(InvoiceDistribution $distribution, int $productPoints): int
+    {
+        if ($productPoints <= 0) {
+            return 0;
+        }
+
+        if ((int) $distribution->tier === 3) {
+            return $productPoints;
+        }
+
+        $distribution->loadMissing('toUser');
+        $held = (int) ($distribution->toUser?->wallet()->balance_points ?? 0);
+
+        return min($productPoints, max(0, $held));
     }
 
     protected function transferPoints(User $from, User $to, int $points, InvoiceReturn $return, User $actor): void
