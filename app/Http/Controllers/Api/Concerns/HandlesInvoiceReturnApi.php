@@ -37,7 +37,8 @@ trait HandlesInvoiceReturnApi
 
         $tier = (int) $distribution->tier;
         $productPoints = $this->returns()->maxReturnablePoints($distribution);
-        $affectsWallet = $tier === 3;
+        $walletPoints = $this->returns()->walletPointsPreview($distribution, $productPoints);
+        $affectsWallet = $walletPoints > 0;
 
         return $this->success([
             'id' => (int) $distribution->id,
@@ -45,8 +46,7 @@ trait HandlesInvoiceReturnApi
             'tier' => $tier,
             'status' => $distribution->status,
             'lines' => $lines,
-            // Tier 2 never moves wallet points — preview is 0 so apps don't show a clawback.
-            'returnable_points_preview' => $affectsWallet ? $productPoints : 0,
+            'returnable_points_preview' => $walletPoints,
             'product_points_preview' => $productPoints,
             'affects_wallet_points' => $affectsWallet,
             'can_return' => $canReturn,
@@ -178,7 +178,8 @@ trait HandlesInvoiceReturnApi
         $other = $counterpartySide === 'from' ? $distribution->fromUser : $distribution->toUser;
         $tier = (int) $distribution->tier;
         $productPoints = $this->returns()->maxReturnablePoints($distribution);
-        $affectsWallet = $tier === 3;
+        $walletPoints = $this->returns()->walletPointsPreview($distribution, $productPoints);
+        $affectsWallet = $walletPoints > 0;
         $distributionId = (int) $distribution->id;
 
         return [
@@ -196,7 +197,7 @@ trait HandlesInvoiceReturnApi
             'sold_quantity' => (int) $distribution->items->sum('quantity'),
             'returned_quantity' => (int) $distribution->items->sum(fn ($i) => (int) ($i->returned_quantity ?? 0)),
             'returnable_quantity' => (int) collect($lines)->sum('returnable'),
-            'returnable_points_preview' => $affectsWallet ? $productPoints : 0,
+            'returnable_points_preview' => $walletPoints,
             'product_points_preview' => $productPoints,
             'affects_wallet_points' => $affectsWallet,
             'can_return' => (bool) ($gate['can_return'] ?? false),

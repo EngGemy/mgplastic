@@ -18,7 +18,14 @@ class WholesalerNetworkService
         }
 
         $stock = app(NetworkInventoryService::class)->stockForWholesaler($wholesaler);
-        $incomingPoints = $this->invoicePoints($wholesaler->id);
+        $hasTier1Receipts = InvoiceDistribution::query()
+            ->where('tier', 1)
+            ->where('to_user_id', $wholesaler->id)
+            ->whereIn('status', ['confirmed', 'points_awarded'])
+            ->exists();
+        $incomingPoints = $hasTier1Receipts
+            ? $this->netPoints($wholesaler->id, 1, 'to_user_id')
+            : $this->invoicePoints($wholesaler->id);
         $traderInvoicePoints = $this->outgoingInvoicePoints($wholesaler->id);
         $distributedPoints = $traderInvoicePoints > 0
             ? $traderInvoicePoints

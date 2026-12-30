@@ -71,6 +71,11 @@ class InvoiceReturnEdgesTest extends TestCase
         $this->assertSame(2, (int) $return->total_quantity);
         $this->assertSame($beforeWholesale, (int) $wholesale->wallet()->fresh()->balance_points);
         $this->assertSame($beforeRetail, (int) $retail->wallet()->fresh()->balance_points);
+
+        app(InvoiceReturnService::class)->approve($return, $wholesale);
+
+        $this->assertSame($beforeWholesale, (int) $wholesale->wallet()->fresh()->balance_points);
+        $this->assertSame($beforeRetail, (int) $retail->wallet()->fresh()->balance_points);
     }
 
     public function test_distributor_return_api_rejects_outsider(): void
