@@ -3,6 +3,7 @@
 namespace Tests\Feature;
 
 use App\Filament\Pages\ManageHomePage;
+use App\Models\Product;
 use App\Models\User;
 use App\Models\WebsiteSetting;
 use App\Services\HomePageService;
@@ -62,6 +63,24 @@ class PublicHomepageImageServeTest extends TestCase
             ->assertNotFound();
 
         Storage::disk('local')->delete('home/secret-not-public.png');
+    }
+
+    public function test_homepage_html_is_not_cached_so_replaced_images_show_immediately(): void
+    {
+        $cacheControl = strtolower((string) $this->get('/')->assertOk()->headers->get('cache-control'));
+        $this->assertStringContainsString('no-cache', $cacheControl);
+    }
+
+    public function test_storage_prefixed_paths_are_still_cache_busted(): void
+    {
+        $relative = 'home/orbit-slash-prefix.png';
+        $this->putPublicPng($relative, 24, 24);
+
+        $url = HomeImage::url('/storage/'.$relative);
+
+        $this->assertNotNull($url);
+        $this->assertStringContainsString('/storage/'.$relative, $url);
+        $this->assertMatchesRegularExpression('/[?&]v=\d+/', $url);
     }
 
     public function test_home_image_url_is_cache_busted_and_points_at_the_uploaded_file(): void
@@ -133,6 +152,30 @@ class PublicHomepageImageServeTest extends TestCase
         $this->assertNotFalse($info);
         $this->assertSame('image/webp', $info['mime']);
         $this->assertLessThanOrEqual(900, max($info[0], $info[1]));
+    }
+
+    public function test_replaced_product_home_image_is_on_the_homepage_immediately(): void
+    {
+        if (! function_exists('imagewebp')) {
+            $this->markTestSkipped('GD WebP support is required.');
+        }
+
+        $relative = 'home/product-cutout.png';
+        $this->putPublicPng($relative, 640, 480);
+
+        $product = Product::factory()->create([
+            'show_on_home' => true,
+            'home_sort' => 1,
+        ]);
+        $product->update(['home_image' => $relative]);
+
+        $stored = (string) $product->fresh()->home_image;
+        $this->assertStringEndsWith('.webp', $stored);
+        $this->diskFiles[] = $stored;
+
+        $html = $this->get('/')->assertOk()->getContent();
+        $this->assertStringContainsString($stored, $html);
+        $this->assertStringNotContainsString('product-cutout.png', $html);
     }
 
     protected function putPublicPng(string $relative, int $width, int $height, bool $transparent = false): void

@@ -19,6 +19,8 @@ class HomePageService
 {
     public const CACHE_KEY = 'home.page.raw.v1';
 
+    public const CACHE_VER_KEY = 'home.page.ver';
+
     /** Render from design defaults only (fallback when live data cannot be rendered). */
     private bool $defaultsOnly = false;
 
@@ -35,10 +37,16 @@ class HomePageService
     public static function forget(): void
     {
         try {
+            $current = (int) Cache::get(self::CACHE_VER_KEY, 1);
+            $next = $current + 1;
+            Cache::forever(self::CACHE_VER_KEY, $next);
             Cache::forget(self::CACHE_KEY);
+            Cache::forget(self::CACHE_KEY.'.'.$current);
         } catch (\Throwable) {
             // Cache backend unavailable (e.g. Redis down): next request rebuilds anyway.
         }
+
+        \App\Support\PublicPageCache::purgePublicPages();
     }
 
     /** @return array<string, mixed> */
@@ -96,7 +104,9 @@ class HomePageService
         ];
 
         try {
-            return Cache::remember(self::CACHE_KEY, self::CACHE_TTL, $build);
+            $ver = (int) Cache::get(self::CACHE_VER_KEY, 1);
+
+            return Cache::remember(self::CACHE_KEY.'.'.$ver, self::CACHE_TTL, $build);
         } catch (\Throwable) {
             return $build();
         }
