@@ -75,7 +75,7 @@ class DistributionReceiptController extends Controller
 
         return $this->success([
             'distribution' => (new ReceivedDistributionResource($dist))->resolve(),
-            'points_earned' => (int) $dist->items->sum('points_value'),
+            'points_earned' => (int) $dist->items->sum(fn ($item) => $item->netPoints()),
             'balance_points' => $balancePoints,
             'plumber_balance_points' => $balancePoints,
             'new_badges' => $result['new_badges'] ?? [],

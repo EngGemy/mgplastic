@@ -35,18 +35,19 @@ class WalletResource extends JsonResource
             'id' => $this->id,
             'currency' => $this->currency,
 
-            // الرصيد الحالي
+            // الرصيد الحالي (بعد المرتجعات والتحويل)
             'balance_points' => (int) $this->balance_points,
             'balance_cents' => (int) $this->balance_cents,
             'balance_formatted' => number_format(((int) $this->balance_cents) / 100, 2).' د.ل',
 
-            // ملخص النقاط
+            // ملخص النقاط — current هو اللي يظهر في المحفظة بعد المرتجع
             'total_points_earned' => $lifetimeEarned,
             'total_points_spent' => $lifetimeSpent,
             'points_summary' => [
                 'current' => (int) $this->balance_points,
                 'earned' => $lifetimeEarned,
                 'spent' => $lifetimeSpent,
+                'held' => (int) $this->balance_points,
             ],
 
             // تاريخ ظهور/حركة النقاط

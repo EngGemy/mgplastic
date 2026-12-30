@@ -6,13 +6,12 @@ use App\Http\Controllers\Controller;
 use App\Http\Resources\Plumber\ReceivedDistributionResource;
 use App\Models\Invoice;
 use App\Models\InvoiceDistribution;
-use App\Models\SystemLabel;
 use App\Models\WalletAccount;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Facades\Validator;
 
 class InvoiceController extends Controller
 {
@@ -26,7 +25,7 @@ class InvoiceController extends Controller
 
         return response()->json([
             'status' => 200,
-            'data'   => $invoices,
+            'data' => $invoices,
         ]);
     }
 
@@ -35,13 +34,13 @@ class InvoiceController extends Controller
         // Only the image file is required; everything else nullable
         $v = Validator::make($request->all(), [
             'vendor_store_id' => 'nullable|exists:plumber_stores,id',
-            'subtotal_cents'  => 'nullable|integer',
-            'tax_cents'       => 'nullable|integer',
-            'total_cents'     => 'nullable|integer',
-            'currency'        => 'nullable|string|min:3', // set to nullable; remove “required”
-            'number'          => 'nullable|string|max:64',
+            'subtotal_cents' => 'nullable|integer',
+            'tax_cents' => 'nullable|integer',
+            'total_cents' => 'nullable|integer',
+            'currency' => 'nullable|string|min:3', // set to nullable; remove “required”
+            'number' => 'nullable|string|max:64',
             // image required (JPG/PNG/WebP). If you also want PDF, change rule to: mimes:jpg,jpeg,png,webp,pdf
-            'file'            => 'required|image|mimes:jpg,jpeg,png,webp|max:8192',
+            'file' => 'required|image|mimes:jpg,jpeg,png,webp|max:8192',
         ]);
 
         if ($v->fails()) {
@@ -53,21 +52,21 @@ class InvoiceController extends Controller
 
         $invoice = DB::transaction(function () use ($user, $data, $request) {
             // store the required image
-            $path = $request->file('file')->store('invoices/' . date('Y/m/d'), 'public');
+            $path = $request->file('file')->store('invoices/'.date('Y/m/d'), 'public');
 
             return Invoice::create([
-                'plumber_id'      => $user->id,
+                'plumber_id' => $user->id,
                 'vendor_store_id' => $data['vendor_store_id'] ?? null,
 
                 // Use null-coalescing so missing keys don’t throw errors
-                'subtotal_cents'  => $data['subtotal_cents']  ?? null,
-                'tax_cents'       => $data['tax_cents']       ?? null,
-                'total_cents'     => $data['total_cents']     ?? null,
-                'currency'        => $data['currency']        ?? null,
-                'number'          => $data['number']          ?? null,
+                'subtotal_cents' => $data['subtotal_cents'] ?? null,
+                'tax_cents' => $data['tax_cents'] ?? null,
+                'total_cents' => $data['total_cents'] ?? null,
+                'currency' => $data['currency'] ?? null,
+                'number' => $data['number'] ?? null,
 
                 'attachment_path' => $path,
-                'status'          => 'pending_review',
+                'status' => 'pending_review',
             ]);
         });
 
@@ -75,9 +74,9 @@ class InvoiceController extends Controller
         $invoice->attachment_url = Storage::disk('public')->url($invoice->attachment_path);
 
         return response()->json([
-            'status'  => 201,
+            'status' => 201,
             'message' => __('Invoice submitted, pending review'),
-            'data'    => $invoice,
+            'data' => $invoice,
         ], 201);
     }
 
@@ -148,7 +147,7 @@ class InvoiceController extends Controller
             'status' => 200,
             'data' => [
                 'distribution' => new ReceivedDistributionResource($distribution),
-                'points_earned' => $distribution->items->sum('points_value'),
+                'points_earned' => (int) $distribution->items->sum(fn ($item) => $item->netPoints()),
                 'balance_points' => $balancePoints,
                 'plumber_balance_points' => $balancePoints,
                 'status_label' => match ($distribution->status) {

@@ -282,9 +282,25 @@ class PointsConversionService
             });
         }
 
-        // Residual wallet points not explained by distribution lots (manual adjustments etc.)
-        $explained = (int) $lots->sum('points_remaining');
+        // Never show more redeemable points than the wallet still holds
+        // (returns debit the wallet; lots must follow even if qty lag).
         $walletPoints = (int) $wallet->balance_points;
+        $explained = (int) $lots->sum('points_remaining');
+        if ($explained > $walletPoints) {
+            $overflow = $explained - $walletPoints;
+            $lots = $lots->map(function (array $lot) use (&$overflow) {
+                if ($overflow <= 0 || $lot['points_remaining'] <= 0) {
+                    return $lot;
+                }
+                $take = min($lot['points_remaining'], $overflow);
+                $lot['points_remaining'] -= $take;
+                $overflow -= $take;
+
+                return $lot;
+            });
+            $explained = (int) $lots->sum('points_remaining');
+        }
+
         $residual = max(0, $walletPoints - $explained);
 
         if ($residual > 0) {
