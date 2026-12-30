@@ -30,7 +30,8 @@ class WholesalerNetworkService
         $distributedPoints = $traderInvoicePoints > 0
             ? $traderInvoicePoints
             : $this->netPoints($wholesaler->id, 2, 'from_user_id');
-        $factoryPoints = $incomingPoints + $traderInvoicePoints;
+        // إجمالي نقاط المصنع = الوارد الصافي بعد مرتجعات المخزن، من غير جمع فواتير القطاعي فوقه.
+        $factoryPoints = $incomingPoints;
         $remainingPoints = max(0, $incomingPoints - $distributedPoints);
 
         return [
@@ -78,7 +79,7 @@ class WholesalerNetworkService
             ->approvedWholesale()
             ->where('invoice_flow', 'outgoing')
             ->sum('points_awarded');
-        $factory = $incoming + $onTraderInvoices;
+        $factory = $incoming;
         $distributed = $onTraderInvoices > 0 ? $onTraderInvoices : $this->netPoints(null, 2);
         $plumberPoints = $this->netPoints(null, 3);
 

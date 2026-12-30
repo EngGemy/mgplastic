@@ -91,10 +91,16 @@ class WithdrawalRequestResource extends Resource
                     ->label('طريقة الدفع')
                     ->badge()
                     ->formatStateUsing(fn ($state, WithdrawalRequest $record) => $record->methodLabel())
-                    ->color(fn (WithdrawalRequest $record) => $record->method === 'bank_transfer' ? 'info' : 'warning')
-                    ->icon(fn (WithdrawalRequest $record) => $record->method === 'bank_transfer'
-                        ? 'heroicon-o-building-library'
-                        : 'heroicon-o-device-phone-mobile'),
+                    ->color(fn (WithdrawalRequest $record) => match ($record->method) {
+                        'bank_transfer' => 'info',
+                        'cash' => 'success',
+                        default => 'warning',
+                    })
+                    ->icon(fn (WithdrawalRequest $record) => match ($record->method) {
+                        'bank_transfer' => 'heroicon-o-building-library',
+                        'cash' => 'heroicon-o-banknotes',
+                        default => 'heroicon-o-device-phone-mobile',
+                    }),
 
                 Tables\Columns\TextColumn::make('payout_summary')
                     ->label('بيانات الدفع')
@@ -149,6 +155,7 @@ class WithdrawalRequestResource extends Resource
                     ->options([
                         'bank_transfer' => 'تحويل بنكي',
                         'mobile_wallet' => 'محفظة إلكترونية',
+                        'cash' => 'سحب كاش',
                     ]),
             ])
             ->actions([

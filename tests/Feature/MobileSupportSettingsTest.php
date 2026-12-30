@@ -50,4 +50,18 @@ class MobileSupportSettingsTest extends TestCase
             ->assertJsonPath('data.support.whatsapp', null)
             ->assertJsonPath('data.support.whatsapp_url', null);
     }
+
+    public function test_public_settings_include_cash_withdrawal_and_bank_account_fields(): void
+    {
+        $response = $this->getJson('/api/v1/mobile/settings')->assertOk();
+
+        $methods = collect($response->json('data.withdrawal_methods'))->keyBy('key');
+
+        $this->assertTrue($methods->has('cash'));
+        $this->assertSame('سحب كاش', $methods['cash']['label']);
+
+        $bankFields = collect($methods['bank_transfer']['fields'])->keyBy('key');
+        $this->assertTrue((bool) $bankFields['iban']['required']);
+        $this->assertTrue((bool) $bankFields['account_number']['required']);
+    }
 }

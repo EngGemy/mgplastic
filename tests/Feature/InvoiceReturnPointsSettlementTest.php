@@ -73,6 +73,59 @@ class InvoiceReturnPointsSettlementTest extends TestCase
             ->assertJsonPath('data.balance_points', 0);
     }
 
+    public function test_pending_plumber_return_blocks_converting_held_points(): void
+    {
+        $chain = $this->seedSoldChain(qty: 4, ppu: 10);
+        $service = app(InvoiceReturnService::class);
+
+        $service->returnPlumberDistribution(
+            $chain['tier3']->fresh(['items.invoiceItem.product', 'fromUser', 'toUser']),
+            [['invoice_item_id' => $chain['item']->id, 'quantity' => 4]],
+            $chain['plumber'],
+        );
+
+        $this->assertSame(40, (int) $chain['plumber']->wallet()->fresh()->balance_points);
+
+        $lots = app(PointsConversionService::class)->previewLots($chain['plumber']->fresh());
+        $this->assertSame(0, (int) collect($lots)->sum('points_remaining'));
+
+        try {
+            app(PointsConversionService::class)->convert($chain['plumber']->fresh(), 40);
+            $this->fail('تحويل نقاط مرتجع معلّق كان يجب أن يُرفض');
+        } catch (\DomainException $e) {
+            $this->assertStringContainsString('مرتجع قيد المراجعة', $e->getMessage());
+        }
+
+        $this->assertSame(40, (int) $chain['plumber']->wallet()->fresh()->balance_points);
+        $this->assertSame(0, (int) $chain['plumber']->wallet()->fresh()->balance_cents);
+    }
+
+    public function test_approving_return_restores_unpaid_conversion_then_claws_points(): void
+    {
+        $chain = $this->seedSoldChain(qty: 4, ppu: 10);
+        $service = app(InvoiceReturnService::class);
+
+        $return = $service->returnPlumberDistribution(
+            $chain['tier3']->fresh(['items.invoiceItem.product', 'fromUser', 'toUser']),
+            [['invoice_item_id' => $chain['item']->id, 'quantity' => 4]],
+            $chain['plumber'],
+        );
+
+        // إنتاج: السباك حوّل النقاط بعد الطلب وقبل قبول القطاعي، والكاش لسه في المحفظة.
+        $this->simulateConversionAfterPendingReturn($chain, points: 40, cents: 40);
+
+        $this->assertSame(0, (int) $chain['plumber']->wallet()->fresh()->balance_points);
+        $this->assertSame(40, (int) $chain['plumber']->wallet()->fresh()->balance_cents);
+
+        $approved = $service->approve($return, $chain['retail'], 'تم الفحص');
+
+        $this->assertSame(InvoiceReturnStatus::APPROVED, InvoiceReturnStatus::normalize($approved->status));
+        $this->assertSame(0, (int) $chain['plumber']->wallet()->fresh()->balance_points);
+        $this->assertSame(0, (int) $chain['plumber']->wallet()->fresh()->balance_cents);
+        $this->assertSame(40, (int) $chain['retail']->wallet()->fresh()->balance_points);
+        $this->assertSame(4, (int) $chain['tier3']->items()->first()->fresh()->returned_quantity);
+    }
+
     public function test_approving_upper_hops_bubbles_clawed_points_to_wholesale_then_warehouse(): void
     {
         $chain = $this->seedSoldChain(qty: 4, ppu: 10);
@@ -166,6 +219,36 @@ class InvoiceReturnPointsSettlementTest extends TestCase
      *   tier2Invoice:Invoice
      * }
      */
+    /**
+     * @param  array{plumber:User, retail:User, tier3:?\App\Models\InvoiceDistribution}  $chain
+     */
+    protected function simulateConversionAfterPendingReturn(array $chain, int $points, int $cents): void
+    {
+        $plumber = $chain['plumber'];
+        $distribution = $chain['tier3'];
+        $distItem = $distribution->items()->first();
+        $wallet = $plumber->wallet();
+
+        $wallet->decrement('balance_points', $points);
+        $wallet->increment('balance_cents', $cents);
+        $wallet->transactions()->create([
+            'type' => 'conversion',
+            'amount_cents' => $cents,
+            'points_delta' => -$points,
+            'description' => 'تحويل نقاط بعد طلب مرتجع معلّق',
+            'meta' => [
+                'reason' => 'conversion',
+                'lots_consumed' => [[
+                    'lot_key' => 'd'.$distribution->id.'-i'.$distItem->id,
+                    'points' => $points,
+                ]],
+            ],
+            'related_type' => \App\Models\InvoiceDistribution::class,
+            'related_id' => $distribution->id,
+            'created_by' => $plumber->id,
+        ]);
+    }
+
     protected function seedSoldChain(int $qty, int $ppu, bool $sellToPlumber = true, ?int $toRetail = null): array
     {
         $admin = User::factory()->create(['role' => 'super_admin', 'is_active' => true, 'is_approved' => true]);

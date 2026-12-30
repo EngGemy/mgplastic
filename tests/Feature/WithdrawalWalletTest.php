@@ -60,13 +60,77 @@ class WithdrawalWalletTest extends TestCase
             ->postJson('/api/v1/mobile/plumber/withdrawals', [
                 'amount_cents' => 10_000,
                 'method' => 'bank_transfer',
-                'details' => ['iban' => 'LY123'],
+                'details' => ['iban' => 'LY123', 'account_number' => '1234567890'],
             ])
             ->assertStatus(400)
             ->assertJsonPath('status', false);
 
         $this->assertSame(5_000, (int) $plumber->wallet('LYD')->fresh()->balance_cents);
         $this->assertDatabaseCount('withdrawal_requests', 0);
+    }
+
+    public function test_bank_transfer_requires_iban_and_account_number(): void
+    {
+        $plumber = $this->plumberWithBalance(20_000);
+
+        $this->actingAs($plumber, 'sanctum')
+            ->postJson('/api/v1/mobile/plumber/withdrawals', [
+                'amount_cents' => 10_000,
+                'method' => 'bank_transfer',
+                'details' => ['iban' => 'LY123'],
+            ])
+            ->assertStatus(422)
+            ->assertJsonPath('status', false);
+
+        $this->assertSame(20_000, (int) $plumber->wallet('LYD')->fresh()->balance_cents);
+    }
+
+    public function test_cash_withdrawal_holds_balance_without_bank_details(): void
+    {
+        $plumber = $this->plumberWithBalance(25_000);
+
+        $this->actingAs($plumber, 'sanctum')
+            ->postJson('/api/v1/mobile/plumber/withdrawals', [
+                'amount_cents' => 10_000,
+                'method' => 'cash',
+                'details' => ['name' => 'الهادي'],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('status', true)
+            ->assertJsonPath('data.method', 'cash')
+            ->assertJsonPath('data.method_label', 'سحب كاش');
+
+        $this->assertSame(15_000, (int) $plumber->wallet('LYD')->fresh()->balance_cents);
+        $this->assertDatabaseHas('withdrawal_requests', [
+            'plumber_id' => $plumber->id,
+            'method' => 'cash',
+            'status' => 'pending',
+        ]);
+    }
+
+    public function test_bank_transfer_stores_iban_and_account_number(): void
+    {
+        $plumber = $this->plumberWithBalance(20_000);
+
+        $this->actingAs($plumber, 'sanctum')
+            ->postJson('/api/v1/mobile/plumber/withdrawals', [
+                'amount_cents' => 10_000,
+                'method' => 'bank_transfer',
+                'details' => [
+                    'iban' => 'LY1234512345',
+                    'account_number' => '1234567890',
+                    'account_holder' => 'الهادي',
+                    'bank_name' => 'شمال افريقيا',
+                ],
+            ])
+            ->assertCreated()
+            ->assertJsonPath('data.method', 'bank_transfer');
+
+        $withdrawal = WithdrawalRequest::query()->where('plumber_id', $plumber->id)->firstOrFail();
+        $this->assertSame('LY1234512345', data_get($withdrawal->details, 'iban'));
+        $this->assertSame('1234567890', data_get($withdrawal->details, 'account_number'));
+        $this->assertStringContainsString('IBAN', $withdrawal->payoutDetailsSummary());
+        $this->assertStringContainsString('حساب', $withdrawal->payoutDetailsSummary());
     }
 
     public function test_mark_paid_records_proof_and_keeps_held_balance(): void

@@ -753,6 +753,8 @@ class InvoiceReturnService
         }
 
         if ((int) $return->tier === 3) {
+            // لو السباك حوّل النقاط بعد طلب المرتجع والكاش لسه في المحفظة، رجّع التحويل قبل الخصم.
+            app(PointsConversionService::class)->restorePointsForPendingReturn($from, $points);
             $this->assertPointsCanBeReturned($distribution, $points);
             $this->transferPoints($from, $to, $points, $return, $actor);
 

@@ -93,8 +93,14 @@ class WalletController extends Controller
     {
         $v = Validator::make($request->all(), [
             'amount_cents' => 'required|integer|min:100',
-            'method' => 'required|in:bank_transfer,mobile_wallet',
+            'method' => 'required|in:bank_transfer,mobile_wallet,cash',
             'details' => 'array|required',
+            'details.iban' => 'required_if:method,bank_transfer|nullable|string|max:64',
+            'details.account_number' => 'required_if:method,bank_transfer|nullable|string|max:64',
+            'details.phone' => 'required_if:method,mobile_wallet|nullable|string|max:32',
+            'details.name' => 'nullable|string|max:120',
+            'details.account_holder' => 'nullable|string|max:120',
+            'details.bank_name' => 'nullable|string|max:120',
         ]);
 
         if ($v->fails()) {
