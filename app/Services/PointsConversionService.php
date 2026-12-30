@@ -177,7 +177,7 @@ class PointsConversionService
             return 0;
         }
 
-        $wallet = $plumber->wallet($currency);
+        $wallet = $plumber->wallet($currency)->fresh() ?? $plumber->wallet($currency);
 
         return (int) $this->availableLots($plumber, $wallet)
             ->filter(fn (array $lot) => (int) ($lot['distribution_id'] ?? 0) === (int) $distribution->id)
@@ -188,13 +188,17 @@ class PointsConversionService
      * If a pending plumber return needs points that were converted after the request,
      * reverse unpaid conversions so approval can claw the points back.
      */
-    public function restorePointsForPendingReturn(User $plumber, int $pointsNeeded, string $currency = 'LYD'): void
-    {
+    public function restorePointsForPendingReturn(
+        User $plumber,
+        int $pointsNeeded,
+        string $currency = 'LYD',
+        ?InvoiceDistribution $distribution = null,
+    ): void {
         if ($pointsNeeded <= 0) {
             return;
         }
 
-        DB::transaction(function () use ($plumber, $pointsNeeded, $currency) {
+        DB::transaction(function () use ($plumber, $pointsNeeded, $currency, $distribution) {
             $wallet = WalletAccount::query()
                 ->where('owner_id', $plumber->id)
                 ->where('currency', $currency)
@@ -205,7 +209,15 @@ class PointsConversionService
                 throw new \DomainException('لا توجد محفظة لهذا الحساب');
             }
 
-            if ((int) $wallet->balance_points >= $pointsNeeded) {
+            $lotsReady = function () use ($plumber, $distribution, $pointsNeeded, $currency): bool {
+                if (! $distribution) {
+                    return true;
+                }
+
+                return $this->remainingPointsForDistribution($plumber, $distribution, $currency) >= $pointsNeeded;
+            };
+
+            if ((int) $wallet->balance_points >= $pointsNeeded && $lotsReady()) {
                 return;
             }
 
@@ -227,11 +239,21 @@ class PointsConversionService
                 ->get();
 
             foreach ($conversions as $tx) {
-                if ((int) $wallet->fresh()->balance_points >= $pointsNeeded) {
+                if ((int) $wallet->fresh()->balance_points >= $pointsNeeded && $lotsReady()) {
                     break;
                 }
 
                 if (data_get($tx->meta, 'reversed_for_return')) {
+                    continue;
+                }
+
+                $alreadyReversed = $wallet->transactions()
+                    ->where('type', 'adjustment')
+                    ->where('related_id', $tx->id)
+                    ->get(['meta'])
+                    ->contains(fn (WalletTransaction $adj) => data_get($adj->meta, 'reason') === 'conversion_reversed_for_return');
+
+                if ($alreadyReversed) {
                     continue;
                 }
 
@@ -278,6 +300,12 @@ class PointsConversionService
             if ((int) $wallet->balance_points < $pointsNeeded) {
                 throw new \DomainException(
                     "لا يمكن قبول المرتجع بعد صرف النقاط — المطلوب {$pointsNeeded} نقطة ورصيد السباك الحالي {$wallet->balance_points} نقطة فقط"
+                );
+            }
+
+            if (! $lotsReady()) {
+                throw new \DomainException(
+                    'لا يمكن قبول المرتجع بعد صرف نقاط هذه الفاتورة — تعذّر إرجاع نقاط التوزيع من التحويلات غير المسحوبة'
                 );
             }
         });
@@ -366,13 +394,21 @@ class PointsConversionService
         // Consume points already converted
         $consumedByKey = [];
         $consumedUnkeyed = 0;
+        $reversedConversionIds = $wallet->transactions()
+            ->where('type', 'adjustment')
+            ->get(['meta'])
+            ->map(fn (WalletTransaction $tx) => data_get($tx->meta, 'reason') === 'conversion_reversed_for_return'
+                ? (int) data_get($tx->meta, 'conversion_transaction_id')
+                : 0)
+            ->filter()
+            ->all();
 
         $wallet->transactions()
             ->where('type', 'conversion')
             ->orderBy('id')
-            ->get(['meta', 'points_delta'])
-            ->each(function (WalletTransaction $tx) use (&$consumedByKey, &$consumedUnkeyed) {
-                if (data_get($tx->meta, 'reversed_for_return')) {
+            ->get(['id', 'meta', 'points_delta'])
+            ->each(function (WalletTransaction $tx) use (&$consumedByKey, &$consumedUnkeyed, $reversedConversionIds) {
+                if (data_get($tx->meta, 'reversed_for_return') || in_array((int) $tx->id, $reversedConversionIds, true)) {
                     return;
                 }
 

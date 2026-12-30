@@ -708,7 +708,7 @@ class InvoiceReturnService
             throw new \DomainException('تعذّر تحديد مشتري التوزيع لاسترجاع النقاط');
         }
 
-        $wallet = $buyer->wallet();
+        $wallet = $buyer->wallet()->fresh() ?? $buyer->wallet();
         $balance = (int) $wallet->balance_points;
 
         if ($balance < $points) {
@@ -754,7 +754,7 @@ class InvoiceReturnService
 
         if ((int) $return->tier === 3) {
             // لو السباك حوّل النقاط بعد طلب المرتجع والكاش لسه في المحفظة، رجّع التحويل قبل الخصم.
-            app(PointsConversionService::class)->restorePointsForPendingReturn($from, $points);
+            app(PointsConversionService::class)->restorePointsForPendingReturn($from, $points, 'LYD', $distribution);
             $this->assertPointsCanBeReturned($distribution, $points);
             $this->transferPoints($from, $to, $points, $return, $actor);
 

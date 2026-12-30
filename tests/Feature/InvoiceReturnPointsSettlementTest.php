@@ -126,6 +126,93 @@ class InvoiceReturnPointsSettlementTest extends TestCase
         $this->assertSame(4, (int) $chain['tier3']->items()->first()->fresh()->returned_quantity);
     }
 
+    public function test_approving_one_pending_return_after_converting_several_invoices_restores_that_lot(): void
+    {
+        $first = $this->seedSoldChain(qty: 766, ppu: 1); // 766 — أقدم توزيع زي إنتاج الها
+        $plumber = $first['plumber'];
+        $retail = $first['retail'];
+        $admin = $first['admin'];
+        $wholesale = $first['wholesale'];
+
+        $second = $this->sellAnotherInvoiceToPlumber($admin, $wholesale, $retail, $plumber, qty: 1, ppu: 45); // 45
+        $third = $this->sellAnotherInvoiceToPlumber($admin, $wholesale, $retail, $plumber, qty: 865, ppu: 1); // 865
+
+        $service = app(InvoiceReturnService::class);
+        $returns = app(PointsConversionService::class);
+
+        $returnA = $service->returnPlumberDistribution(
+            $first['tier3']->fresh(['items.invoiceItem.product', 'fromUser', 'toUser']),
+            [['invoice_item_id' => $first['item']->id, 'quantity' => 766]],
+            $plumber,
+        );
+        $returnB = $service->returnPlumberDistribution(
+            $second['tier3']->fresh(['items.invoiceItem.product', 'fromUser', 'toUser']),
+            [['invoice_item_id' => $second['item']->id, 'quantity' => 1]],
+            $plumber,
+        );
+        $returnC = $service->returnPlumberDistribution(
+            $third['tier3']->fresh(['items.invoiceItem.product', 'fromUser', 'toUser']),
+            [['invoice_item_id' => $third['item']->id, 'quantity' => 865]],
+            $plumber,
+        );
+
+        $this->assertSame(1676, (int) $plumber->wallet()->fresh()->balance_points);
+
+        // إنتاج الها: حوّل 676 ثم 1000 بعد طلب المرتجعات، والكاش لسه في المحفظة.
+        $this->simulateFifoConversion($plumber, 676, 3380);
+        $this->simulateFifoConversion($plumber, 1000, 5000);
+
+        $this->assertSame(0, (int) $plumber->wallet()->fresh()->balance_points);
+        $this->assertSame(8380, (int) $plumber->wallet()->fresh()->balance_cents);
+        $this->assertSame(0, $returns->remainingPointsForDistribution($plumber->fresh(), $second['tier3']->fresh()));
+
+        $approved = $service->approve($returnB, $retail, 'تم الفحص');
+
+        $this->assertSame(InvoiceReturnStatus::APPROVED, InvoiceReturnStatus::normalize($approved->status));
+        $this->assertSame(1, (int) $second['tier3']->items()->first()->fresh()->returned_quantity);
+        $this->assertSame(45, (int) $retail->wallet()->fresh()->balance_points);
+        $this->assertTrue(InvoiceReturnStatus::isPending($returnA->fresh()->status));
+        $this->assertTrue(InvoiceReturnStatus::isPending($returnC->fresh()->status));
+    }
+
+    public function test_approving_return_reverses_older_conversion_when_newer_one_does_not_free_that_lot(): void
+    {
+        $first = $this->seedSoldChain(qty: 1, ppu: 45); // 45 — أقدم توزيع، اتصرف في التحويل الأول
+        $plumber = $first['plumber'];
+        $retail = $first['retail'];
+
+        $second = $this->sellAnotherInvoiceToPlumber($first['admin'], $first['wholesale'], $retail, $plumber, qty: 766, ppu: 1);
+        $third = $this->sellAnotherInvoiceToPlumber($first['admin'], $first['wholesale'], $retail, $plumber, qty: 865, ppu: 1);
+
+        $service = app(InvoiceReturnService::class);
+
+        $returnA = $service->returnPlumberDistribution(
+            $first['tier3']->fresh(['items.invoiceItem.product', 'fromUser', 'toUser']),
+            [['invoice_item_id' => $first['item']->id, 'quantity' => 1]],
+            $plumber,
+        );
+        $service->returnPlumberDistribution(
+            $second['tier3']->fresh(['items.invoiceItem.product', 'fromUser', 'toUser']),
+            [['invoice_item_id' => $second['item']->id, 'quantity' => 766]],
+            $plumber,
+        );
+        $service->returnPlumberDistribution(
+            $third['tier3']->fresh(['items.invoiceItem.product', 'fromUser', 'toUser']),
+            [['invoice_item_id' => $third['item']->id, 'quantity' => 865]],
+            $plumber,
+        );
+
+        $this->simulateFifoConversion($plumber, 676, 3380);
+        $this->simulateFifoConversion($plumber, 1000, 5000);
+
+        $approved = $service->approve($returnA, $retail, 'تم الفحص');
+
+        $this->assertSame(InvoiceReturnStatus::APPROVED, InvoiceReturnStatus::normalize($approved->status));
+        $this->assertSame(1, (int) $first['tier3']->items()->first()->fresh()->returned_quantity);
+        $this->assertSame(45, (int) $retail->wallet()->fresh()->balance_points);
+        $this->assertSame(1631, (int) $plumber->wallet()->fresh()->balance_points);
+    }
+
     public function test_approving_upper_hops_bubbles_clawed_points_to_wholesale_then_warehouse(): void
     {
         $chain = $this->seedSoldChain(qty: 4, ppu: 10);
@@ -247,6 +334,107 @@ class InvoiceReturnPointsSettlementTest extends TestCase
             'related_id' => $distribution->id,
             'created_by' => $plumber->id,
         ]);
+    }
+
+    protected function simulateFifoConversion(User $plumber, int $points, int $cents): void
+    {
+        $wallet = $plumber->wallet();
+        $conversion = app(PointsConversionService::class);
+        $remaining = $points;
+        $consumed = [];
+
+        $distributions = \App\Models\InvoiceDistribution::query()
+            ->where('to_user_id', $plumber->id)
+            ->where('tier', 3)
+            ->whereIn('status', ['confirmed', 'points_awarded'])
+            ->with('items')
+            ->orderBy('points_awarded_at')
+            ->orderBy('id')
+            ->get();
+
+        foreach ($distributions as $distribution) {
+            foreach ($distribution->items as $item) {
+                if ($remaining <= 0) {
+                    break 2;
+                }
+                $lotRemaining = $conversion->remainingPointsForDistribution($plumber->fresh(), $distribution);
+                $take = min($lotRemaining, $remaining, (int) $item->points_value);
+                if ($take <= 0) {
+                    continue;
+                }
+                $consumed[] = [
+                    'lot_key' => 'd'.$distribution->id.'-i'.$item->id,
+                    'points' => $take,
+                ];
+                $remaining -= $take;
+            }
+        }
+
+        $wallet->decrement('balance_points', $points);
+        $wallet->increment('balance_cents', $cents);
+        $wallet->transactions()->create([
+            'type' => 'conversion',
+            'amount_cents' => $cents,
+            'points_delta' => -$points,
+            'description' => 'تحويل نقاط بعد طلب مرتجع معلّق',
+            'meta' => [
+                'reason' => 'conversion',
+                'lots_consumed' => $consumed,
+            ],
+            'related_type' => \App\Models\ConversionRule::class,
+            'related_id' => 1,
+            'created_by' => $plumber->id,
+        ]);
+    }
+
+    /**
+     * @return array{item:InvoiceItem, tier3:\App\Models\InvoiceDistribution}
+     */
+    protected function sellAnotherInvoiceToPlumber(
+        User $admin,
+        User $wholesale,
+        User $retail,
+        User $plumber,
+        int $qty,
+        int $ppu,
+    ): array {
+        $this->actingAs($admin);
+
+        $product = Product::factory()->create(['points_per_unit' => $ppu]);
+        $invoice = Invoice::factory()->create([
+            'status' => 'approved',
+            'invoice_type' => 'wholesale_pos',
+            'invoice_flow' => 'incoming',
+            'wholesale_distributor_id' => $wholesale->id,
+        ]);
+        $item = InvoiceItem::factory()->create([
+            'invoice_id' => $invoice->id,
+            'product_id' => $product->id,
+            'quantity' => $qty,
+            'points_per_unit' => $ppu,
+            'total_points' => $qty * $ppu,
+        ]);
+
+        $distributions = app(\App\Services\DistributionService::class);
+        $tier1 = $distributions->createDistribution($invoice, $admin, $wholesale, 1, [
+            ['invoice_item_id' => $item->id, 'quantity' => $qty],
+        ]);
+        $distributions->confirmDistribution($tier1);
+
+        $tier2 = $distributions->createDistribution($invoice, $wholesale, $retail, 2, [
+            ['invoice_item_id' => $item->id, 'quantity' => $qty],
+        ], $tier1->id);
+        $distributions->confirmDistribution($tier2);
+
+        $tier3 = $distributions->createDistribution($invoice, $retail, $plumber, 3, [
+            ['invoice_item_id' => $item->id, 'quantity' => $qty],
+        ], $tier2->id);
+        $distributions->confirmDistribution($tier3);
+
+        return [
+            'item' => $item,
+            'tier3' => $tier3->fresh('items'),
+        ];
     }
 
     protected function seedSoldChain(int $qty, int $ppu, bool $sellToPlumber = true, ?int $toRetail = null): array
