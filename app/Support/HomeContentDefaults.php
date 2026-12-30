@@ -180,6 +180,7 @@ final class HomeContentDefaults
                 'catalog_url' => 'https://mg-plastic.com/',
                 'quote_text' => 'اطلب عرض سعر',
                 'quote_url' => '#contact',
+                'wall' => self::products(),
                 'sheet' => [
                     'pipe_desc' => 'من مواسير MG المصنوعة في ليبيا، مطبوع عليها شعار MG على طولها.',
                     'fit_desc' => 'قطعة من ملحقات {system} — UPVC أبيض بشعار MG، ضمن أكثر من {fit} قطعة في هذا النظام.',
