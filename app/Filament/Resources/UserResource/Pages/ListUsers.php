@@ -20,6 +20,15 @@ class ListUsers extends ListRecords
         ];
     }
 
+    public function getSubheading(): ?string
+    {
+        if (! auth()->user()?->isSuperAdmin()) {
+            return null;
+        }
+
+        return 'حدّد المستخدمين (أو حدّد الكل) ثم اختر «مسح تام للمحدد» لحذف الحساب مع النقاط والمشتريات وكل البيانات المرتبطة.';
+    }
+
     public function getTabs(): array
     {
         return [

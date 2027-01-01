@@ -3,7 +3,6 @@
 namespace App\Filament\Resources\UserResource\Pages;
 
 use App\Filament\Resources\UserResource;
-use Filament\Actions;
 use Filament\Resources\Pages\EditRecord;
 
 class EditUser extends EditRecord
@@ -14,7 +13,7 @@ class EditUser extends EditRecord
     {
         return [
             \App\Filament\Support\UserForceLogoutActions::headerAction(),
-            Actions\DeleteAction::make(),
+            \App\Filament\Support\UserPurgeActions::headerAction(),
         ];
     }
 }
