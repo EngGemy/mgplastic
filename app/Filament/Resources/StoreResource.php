@@ -118,6 +118,7 @@ class StoreResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->selectCurrentPageOnly(false)
             ->defaultSort('created_at', 'desc')
             ->striped()
             ->recordClasses(fn (User $record) => ! $record->is_approved ? 'mg-pending-store' : null)
@@ -244,6 +245,7 @@ class StoreResource extends Resource
 
                 Tables\Actions\ViewAction::make()->label('عرض'),
                 Tables\Actions\EditAction::make()->label('تعديل'),
+                \App\Filament\Support\UserPurgeActions::tableAction(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -277,6 +279,7 @@ class StoreResource extends Resource
                             $records->each(fn (User $store) => $service->deactivate($store));
                             Notification::make()->success()->title('تم إيقاف نشاط المتاجر')->send();
                         }),
+                    \App\Filament\Support\UserPurgeActions::bulkAction(),
                 ]),
             ])
             ->emptyStateHeading('لا توجد متاجر')

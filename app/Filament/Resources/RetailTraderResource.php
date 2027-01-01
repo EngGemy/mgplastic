@@ -318,6 +318,7 @@ class RetailTraderResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->selectCurrentPageOnly(false)
             ->defaultSort('created_at', 'desc')
             ->striped()
             ->recordClasses(fn (User $record) => ! $record->is_approved
@@ -441,6 +442,7 @@ class RetailTraderResource extends Resource
 
                 Tables\Actions\ViewAction::make()->label('عرض'),
                 Tables\Actions\EditAction::make()->label('تعديل'),
+                \App\Filament\Support\UserPurgeActions::tableAction(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -477,6 +479,7 @@ class RetailTraderResource extends Resource
                             $records->each(fn (User $retail) => $service->deactivate($retail));
                             Notification::make()->success()->title('تم إيقاف المحددين')->send();
                         }),
+                    \App\Filament\Support\UserPurgeActions::bulkAction(),
                 ]),
             ]);
     }

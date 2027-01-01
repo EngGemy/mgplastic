@@ -101,7 +101,18 @@ class UserResource extends Resource
             return false;
         }
 
-        return auth()->user()?->isSuperAdmin() ?? false;
+        if (! auth()->user()?->isSuperAdmin()) {
+            return false;
+        }
+
+        return $record instanceof User
+            && app(\App\Services\UserPurgeService::class)->canPurge($record);
+    }
+
+    public static function canDeleteAny(): bool
+    {
+        return (auth()->user()?->isSuperAdmin() ?? false)
+            && (auth()->user()?->canAdminPermission(AdminPermissions::USERS_DELETE) ?? false);
     }
 
     /** @return array<string, string> */
@@ -372,6 +383,9 @@ class UserResource extends Resource
     public static function table(Table $table): Table
     {
         return $table
+            ->selectCurrentPageOnly(false)
+            ->checkIfRecordIsSelectableUsing(fn (User $record) => app(\App\Services\UserPurgeService::class)->canPurge($record)
+                || auth()->user()?->canAdminPermission(AdminPermissions::USERS_MANAGE))
             ->recordClasses(fn ($record) => 'mg-user-row mg-user-row--'.UserRoles::group($record->role))
             ->columns([
                 Tables\Columns\ImageColumn::make('profile_photo')
@@ -536,7 +550,7 @@ class UserResource extends Resource
                 \App\Filament\Support\CustomerWhatsAppActions::welcomeTableAction(),
 
                 Tables\Actions\EditAction::make()->label('تعديل'),
-                Tables\Actions\DeleteAction::make()->label('حذف'),
+                \App\Filament\Support\UserPurgeActions::tableAction(),
             ])
             ->bulkActions([
                 Tables\Actions\BulkActionGroup::make([
@@ -558,7 +572,7 @@ class UserResource extends Resource
                         ->action(fn ($records) => $records->each->forceFill(['is_active' => true, 'deactivated_at' => null])->each->save()
                         ),
                     \App\Filament\Support\UserNotificationActions::bulkAction(),
-                    Tables\Actions\DeleteBulkAction::make(),
+                    \App\Filament\Support\UserPurgeActions::bulkAction(),
                 ]),
             ])
             ->defaultSort('created_at', 'desc');
